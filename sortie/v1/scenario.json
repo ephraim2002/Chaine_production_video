@@ -1,0 +1,20 @@
+[
+  {
+    "case": 1,
+    "image": "Le village sahélien en saison sèche avec ses cases en banco aux toits de chaume, un immense baobab au centre et un ciel orange au coucher du soleil. Awa, fillette de neuf ans, peau brune, visage rond, grands yeux, deux petites tresses attachées par des rubans rouges, robe jaune à motifs bleus, pieds nus. Yaaba, femme âgée d'environ 70 ans, peau brune ridée, cheveux gris courts, foulard indigo noué sur la tête, pagne indigo et blanc.",
+    "video": "Style: hand-drawn 2D animation in the exact style of the reference image, semi-realistic comic-book illustration, bold black ink outlines, fine cross-hatching, warm golden and earthy colors, painted textures. Smooth, deliberate, natural animation.\n\nScene: Le village sahélien en saison sèche avec ses cases en banco aux toits de chaume, un immense baobab au centre et un ciel orange au coucher du soleil.\nCharacters: Awa (fillette de neuf ans), Yaaba (femme âgée d'environ 70 ans).\nAction: La caméra se concentre sur les deux personnages sous le baobab, face au soleil couchant. Awa demande à Yaaba si le baobab les entend.\nCamera: Caméra statique centrée sur Awa et Yaaba.",
+    "dialogue": ": No dialogue."
+  },
+  {
+    "case": 2,
+    "image": "Awa se lève, pose ses deux mains sur l'écorce du baobab, ferme les yeux et murmure un vœu. Le vent se lève doucement, les feuilles frémissent.",
+    "video": "Style: hand-drawn 2D animation in the exact style of the reference image, semi-realistic comic-book illustration, bold black ink outlines, fine cross-hatching, warm golden and earthy colors, painted textures. Smooth, deliberate, natural animation.\n\nScene: Awa pose ses deux mains sur l'écorce du baobab et ferme les yeux pour murmurer un vœu.\nCharacters: Awa (fillette de neuf ans).\nAction: De 0 à 2 secondes, Awa se lève et pose ses mains sur l'écorce du baobab. De 2 à 4 seconds, elle ferme les yeux et murmure un vœu.\nCamera: Caméra fixe centrée sur Awa.",
+    "dialogue": ": No dialogue."
+  },
+  {
+    "case": 3,
+    "image": "De gros nuages sombres couvrent le ciel orangé. Les premières gouttes tombent, et Awa ouvre les bras en riant, visage tourné vers le ciel.",
+    "video": "Style: hand-drawn 2D animation in the exact style of the reference image, semi-realistic comic-book illustration, bold black ink outlines, fine cross-hatching, warm golden and earthy colors, painted textures. Smooth, deliberate, natural animation.\n\nScene: Les nuages sombres couvrent le ciel orangé et les premières gouttes tombent.\nCharacters: Awa (fillette de neuf ans).\nAction: De 0 à 2 secondes, de gros nuages sombres s'amoncellent. De 2 à 4 seconds, les premières gouttes tombent lentement. De 4 à 5 seconds, Awa ouvre les bras en riant et tourne le visage vers le ciel.\nCamera: Caméra statique centrée sur la scène des nuages et Awa.",
+    "dialogue": ": Yaaba (femme âgée d'environ 70 ans), 'Tu vois ? Il t'a entendue.'"
+  }
+]

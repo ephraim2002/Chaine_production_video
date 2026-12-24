@@ -1,0 +1,436 @@
+#!/usr/bin/env python3
+"""BD animée : LM Studio -> ComfyUI (Z-Image Turbo + LTX-2.3) -> FFmpeg.
+
+Ordre d'utilisation :
+  python bd_animee.py verifier                 contrôle toute l'installation
+  python bd_animee.py scenario histoire.txt 3  découpe l'histoire en 3 cases
+  python bd_animee.py scenario histoire.txt auto  le modèle choisit le nombre de cases
+  python bd_animee.py images                   (ou : images 2  pour la case 2)
+  python bd_animee.py videos                   (ou : videos 2)
+  python bd_animee.py montage                  assemble sortie/film.mp4
+"""
+import copy, json, os, random, shutil, subprocess, sys, time
+from pathlib import Path
+
+import requests
+
+COMFY = "http://127.0.0.1:8188"
+SORTIE = Path("sortie")
+WF_IMAGE = Path("workflow_image.json")
+WF_VIDEO = Path("workflow_video.json")
+
+# Interrupteurs du workflow LTX-2.3 (titres tels qu'ils apparaissent dans l'export)
+TITRE_T2V = "Switch to Text to Video?"                 # doit rester sur False (image vers vidéo)
+TITRE_AMELIORATION = "Boolean (Enable Prompt Enhance)"  # False = on envoie notre prompt tel quel
+AMELIORER_PROMPT = False
+
+# Nombre de cases en mode « auto » (chaque case = un clip de 5 secondes)
+CASES_MIN = 3
+CASES_MAX = 8
+
+# Style graphique : à adapter à votre BD (utilisé pour les images ET les vidéos)
+STYLE = ("semi-realistic comic-book illustration, bold black ink outlines, "
+         "fine cross-hatching, warm golden and earthy colors, painted textures")
+
+CONSIGNE = """Tu es scénariste de bande dessinée animée. Découpe l'histoire en {N}.
+Chaque case est une scène de 5 secondes. Réponds avec un objet JSON de la forme :
+{"cases": [{"case": 1, "image": "...", "video": "...", "dialogue": "..."}]}
+
+"image" (en anglais) : l'image fixe. Décor, personnages, pose, cadrage. Décris
+chaque personnage de façon COMPLÈTE et IDENTIQUE dans toutes les cases (âge, visage,
+cheveux, vêtements et couleurs). Termine par : "{STYLE}, no text".
+
+"video" (en anglais, sauf les répliques) : le prompt complet pour animer cette image,
+en sections séparées par une ligne vide, dans cet ordre :
+Style: hand-drawn 2D animation in the exact style of the reference image, {STYLE}. Smooth, deliberate, natural animation.
+Scene: décor et lumière.
+Characters: mêmes descriptions physiques que dans "image".
+Action: avec minutage, par exemple "from 0 to 2 seconds, ... from 2 to 4 seconds, ...", 5 secondes au total.
+Camera: mouvement de caméra.
+Dialogue: qui parle, description de la voix, puis la réplique entre guillemets, en français. Sans parole : "No dialogue."
+Audio: ambiances sonores et musique.
+
+"dialogue" (en français) : la réplique, pour la relecture."""
+
+
+# ---------- LM Studio ----------
+_lms = None
+
+
+def lmstudio(obligatoire=True):
+    """Adresse du serveur LM Studio (essaie les ports 1234 puis 1235)."""
+    global _lms
+    if _lms:
+        return _lms
+    candidats = [os.environ["LMSTUDIO_URL"]] if os.environ.get("LMSTUDIO_URL") else []
+    candidats += [f"http://localhost:{p}/v1" for p in (1234, 1235)]
+    for url in candidats:
+        try:
+            requests.get(f"{url}/models", timeout=3).raise_for_status()
+            _lms = url
+            return url
+        except requests.RequestException:
+            continue
+    if obligatoire:
+        sys.exit("LM Studio ne répond pas (ports 1234 et 1235). "
+                 "Démarrez le serveur : Developer > Local API server.")
+    return None
+
+
+def liberer_lmstudio():
+    lms = shutil.which("lms") or str(Path.home() / ".lmstudio/bin/lms")
+    if Path(lms).exists() or shutil.which("lms"):
+        subprocess.run([lms, "unload", "--all"], capture_output=True)
+        print("LM Studio : modèle déchargé.")
+    else:
+        print("Pensez à cliquer sur Eject dans LM Studio.")
+
+
+# ---------- ComfyUI : outils ----------
+def liberer_comfy():
+    try:
+        requests.post(f"{COMFY}/free", timeout=30,
+                      json={"unload_models": True, "free_memory": True})
+    except requests.RequestException:
+        pass
+
+
+def charger_workflow(chemin):
+    if not chemin.exists():
+        sys.exit(f"Fichier introuvable : {chemin}")
+    wf = json.loads(chemin.read_text(encoding="utf-8"))
+    if "nodes" in wf:
+        sys.exit(f"{chemin} est au format normal. Refaites : Workflow > Export (API).")
+    return wf
+
+
+def noeuds(wf, titre):
+    return [n for n in wf.values() if n.get("_meta", {}).get("title") == titre]
+
+
+def noeud(wf, titre, obligatoire=True):
+    t = noeuds(wf, titre)
+    if len(t) > 1:
+        sys.exit(f"{len(t)} nœuds s'appellent « {titre} » : gardez-en un seul.")
+    if not t:
+        if obligatoire:
+            sys.exit(f"Aucun nœud nommé « {titre} » dans le workflow.")
+        return None
+    return t[0]["inputs"]
+
+
+def trouver_prompt(wf):
+    """Nœud de texte du prompt : titre PROMPT si présent, sinon détection automatique."""
+    t = noeuds(wf, "PROMPT")
+    if len(t) == 1:
+        return t[0]["inputs"]
+    if len(t) > 1:
+        sys.exit(f"{len(t)} nœuds s'appellent « PROMPT » : gardez-en un seul.")
+    enc = [n["inputs"] for n in wf.values() if n.get("class_type") == "CLIPTextEncode"]
+    relies = [i for i in enc if isinstance(i.get("text"), list)]   # le positif reçoit un lien
+    if len(relies) == 1:
+        return relies[0]
+    if len(enc) == 1:
+        return enc[0]
+    chaines = [n["inputs"] for n in wf.values()
+               if n.get("class_type") == "PrimitiveStringMultiline"]
+    if len(chaines) == 1:
+        return chaines[0]
+    sys.exit("Impossible de repérer le nœud de texte du prompt : renommez-le PROMPT.")
+
+
+def trouver_image(wf):
+    """Nœud Load Image : titre IMAGE si présent, sinon l'unique LoadImage."""
+    t = noeuds(wf, "IMAGE")
+    if len(t) == 1:
+        return t[0]["inputs"]
+    li = [n["inputs"] for n in wf.values() if n.get("class_type") == "LoadImage"]
+    if len(li) == 1:
+        return li[0]
+    sys.exit("Impossible de repérer le nœud Load Image : renommez-le IMAGE.")
+
+
+def valeur_bool(wf, lien):
+    """Valeur (True/False) du nœud branché sur un interrupteur, ou None."""
+    if isinstance(lien, list):
+        n = wf.get(str(lien[0]))
+        if n and isinstance(n["inputs"].get("value"), bool):
+            return n["inputs"]["value"]
+    return None
+
+
+def remplacer_texte(wf, entrees, texte, profondeur=0):
+    cles = ("text", "prompt", "value", "string")
+    for cle in cles:
+        if isinstance(entrees.get(cle), str):
+            entrees[cle] = texte
+            return True
+    if profondeur >= 6:
+        return False
+    # aiguillage : on suit la branche réellement utilisée (sinon les deux)
+    if "on_true" in entrees and "on_false" in entrees:
+        v = valeur_bool(wf, entrees.get("switch"))
+        branches = ["on_true"] if v is True else ["on_false"] if v is False \
+            else ["on_true", "on_false"]
+        ok = False
+        for b in branches:
+            lien = entrees.get(b)
+            amont = wf.get(str(lien[0])) if isinstance(lien, list) else None
+            if amont:
+                print(f"     (aiguillage : branche {b}, nœud {lien[0]} : {amont.get('class_type')})")
+                ok = remplacer_texte(wf, amont["inputs"], texte, profondeur + 1) or ok
+        return ok
+    # le texte vient d'un autre nœud (lien) : on remonte jusqu'à lui
+    for cle in cles:
+        lien = entrees.get(cle)
+        if isinstance(lien, list):
+            amont = wf.get(str(lien[0]))
+            if amont:
+                print(f"     (texte écrit dans le nœud {lien[0]} : {amont.get('class_type')})")
+                return remplacer_texte(wf, amont["inputs"], texte, profondeur + 1)
+    return False
+
+
+def ecrire_texte(wf, entrees, texte):
+    if not remplacer_texte(wf, entrees, texte):
+        sys.exit("Impossible de trouver où écrire le texte. Contenu du nœud : "
+                 + json.dumps(entrees, ensure_ascii=False)[:400])
+
+
+def taille_video():
+    """(largeur, hauteur) réglées dans le workflow vidéo (nœuds Width / Height)."""
+    if not WF_VIDEO.exists():
+        return None
+    wf = json.loads(WF_VIDEO.read_text(encoding="utf-8"))
+    w, h = noeud(wf, "Width", False), noeud(wf, "Height", False)
+    if w and h and isinstance(w.get("value"), int) and isinstance(h.get("value"), int):
+        return w["value"], h["value"]
+    return None
+
+
+def executer(wf, destination):
+    for n in wf.values():
+        for cle in ("seed", "noise_seed"):
+            if isinstance(n["inputs"].get(cle), int):
+                n["inputs"][cle] = random.randint(0, 2**32)
+    r = requests.post(f"{COMFY}/prompt", json={"prompt": wf}, timeout=60)
+    if not r.ok:
+        sys.exit(f"ComfyUI refuse le workflow : {r.text}")
+    ident = r.json()["prompt_id"]
+    print("En cours... (suivez l'avancement dans ComfyUI)")
+    while True:
+        h = requests.get(f"{COMFY}/history/{ident}", timeout=60).json()
+        if ident in h:
+            break
+        time.sleep(3)
+    if h[ident].get("status", {}).get("status_str") == "error":
+        sys.exit("Erreur dans ComfyUI : regardez son terminal.")
+    for sorties in h[ident]["outputs"].values():
+        for liste in sorties.values():
+            for f in liste if isinstance(liste, list) else []:
+                if isinstance(f, dict) and f.get("type") == "output":
+                    data = requests.get(f"{COMFY}/view", params=f, timeout=600)
+                    data.raise_for_status()
+                    chemin = destination.with_suffix(Path(f["filename"]).suffix)
+                    chemin.write_bytes(data.content)
+                    print("Créé :", chemin)
+                    return
+    sys.exit("Aucun fichier produit : le workflow a-t-il un nœud Save Image / Save Video ?")
+
+
+def lire_cases():
+    p = SORTIE / "scenario.json"
+    if not p.exists():
+        sys.exit("Lancez d'abord : python bd_animee.py scenario histoire.txt")
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def choisir(cases, seulement):
+    return [c for c in cases if not seulement or c["case"] == int(seulement)]
+
+
+# ---------- étapes ----------
+def verifier():
+    ok = True
+
+    def ligne(bon, texte):
+        nonlocal ok
+        ok = ok and bon
+        print(("[OK] " if bon else "[!!] ") + texte)
+
+    url = lmstudio(False)
+    if url:
+        m = requests.get(f"{url}/models", timeout=5).json()["data"]
+        ligne(True, f"LM Studio répond sur {url} ({len(m)} modèle(s) : {', '.join(x['id'] for x in m[:3])})")
+    else:
+        ligne(False, "LM Studio ne répond pas (ports 1234 et 1235) : démarrez le serveur.")
+    try:
+        s = requests.get(f"{COMFY}/system_stats", timeout=5).json()
+        g = s["devices"][0]
+        ligne(True, f"ComfyUI répond ; carte : {g['name']}, VRAM {g['vram_total'] / 2**30:.1f} Go")
+    except Exception:
+        ligne(False, "ComfyUI ne répond pas sur " + COMFY)
+    ligne(bool(shutil.which("ffmpeg")), "FFmpeg installé")
+
+    for chemin, sortie in ((WF_IMAGE, "SaveImage"), (WF_VIDEO, "SaveVideo")):
+        if not chemin.exists():
+            ligne(False, f"{chemin} absent")
+            continue
+        wf = json.loads(chemin.read_text(encoding="utf-8"))
+        if "nodes" in wf:
+            ligne(False, f"{chemin} : format normal, refaites Export (API)")
+            continue
+        ligne(any(v.get("class_type") == sortie for v in wf.values()),
+              f"{chemin} : nœud {sortie} présent")
+        try:
+            test = copy.deepcopy(wf)
+            ecrire_texte(test, trouver_prompt(test), "test")
+            ligne(True, f"{chemin} : l'écriture du prompt fonctionne")
+        except SystemExit as e:
+            ligne(False, f"{chemin} : {e}")
+        if chemin == WF_VIDEO:
+            try:
+                trouver_image(wf)
+                ligne(True, f"{chemin} : nœud Load Image repéré")
+            except SystemExit as e:
+                ligne(False, f"{chemin} : {e}")
+            for t in (TITRE_T2V, TITRE_AMELIORATION):
+                print(f"     (interrupteur « {t} » : "
+                      f"{'trouvé' if noeuds(wf, t) else 'absent, sans importance'})")
+    t = taille_video()
+    if t:
+        print(f"     (taille vidéo {t[0]}x{t[1]} : les images seront générées à cette taille)")
+    print("\nTout est prêt." if ok else "\nCorrigez les lignes [!!] puis relancez.")
+
+
+def extraire_cases(texte):
+    try:
+        data = json.loads(texte)
+    except ValueError:
+        data = json.loads(texte[texte.index("["): texte.rindex("]") + 1])
+    return data["cases"] if isinstance(data, dict) else data
+
+
+def scenario(fichier=None, nb="3"):
+    if not fichier:
+        sys.exit("Usage : python bd_animee.py scenario histoire.txt 3")
+    if str(nb).lower() == "auto":
+        mini, maxi = CASES_MIN, CASES_MAX
+        demande = f"{mini} à {maxi}"
+        texte_nb = (f"un nombre de cases adapté à l'histoire (au minimum {mini}, au maximum "
+                    f"{maxi}) : une case par moment clé, dans l'ordre logique des événements, "
+                    "sans rien inventer")
+    elif str(nb).isdigit() and int(nb) > 0:
+        mini = maxi = int(nb)
+        demande = str(mini)
+        texte_nb = f"{mini} cases"
+    else:
+        sys.exit("Le nombre de cases doit être un entier (ex. 4) ou « auto ».")
+    url = lmstudio()
+    modeles = requests.get(f"{url}/models", timeout=10).json()["data"]
+    modele = next(m["id"] for m in modeles if "embed" not in m["id"])
+    print(f"Modèle utilisé : {modele} ; nombre de cases : {'automatique (' + demande + ')' if mini != maxi else demande}")
+    schema = {"type": "object", "required": ["cases"], "properties": {"cases": {
+        "type": "array", "items": {"type": "object",
+            "required": ["case", "image", "video", "dialogue"],
+            "properties": {"case": {"type": "integer"}, "image": {"type": "string"},
+                           "video": {"type": "string"}, "dialogue": {"type": "string"}}}}}}
+    corps = {
+        "model": modele,
+        "temperature": 0.6,
+        "messages": [
+            {"role": "system",
+             "content": CONSIGNE.replace("{N}", texte_nb).replace("{STYLE}", STYLE)},
+            {"role": "user", "content": Path(fichier).read_text(encoding="utf-8")},
+        ],
+    }
+    cases = None
+    for essai in range(3):
+        if essai == 0:   # JSON garanti par LM Studio
+            corps["response_format"] = {"type": "json_schema",
+                "json_schema": {"name": "bd", "strict": True, "schema": schema}}
+        else:            # repli : réponse libre
+            corps.pop("response_format", None)
+        r = requests.post(f"{url}/chat/completions", timeout=1800, json=corps)
+        if not r.ok:
+            print("LM Studio refuse la requête, nouvel essai :", r.text[:200])
+            continue
+        texte = r.json()["choices"][0]["message"]["content"]
+        try:
+            cases = extraire_cases(texte)
+            if not (mini <= len(cases) <= maxi) and essai < 2:
+                print(f"{len(cases)} cases reçues au lieu de {demande}, nouvel essai...")
+                continue
+            break
+        except (ValueError, KeyError):
+            print("Réponse illisible, nouvel essai...")
+    if not cases:
+        sys.exit("Le modèle n'a pas produit de JSON valide. Réessayez, ou prenez un modèle plus grand.")
+    for i, c in enumerate(cases, 1):
+        c["case"] = i
+    if not (mini <= len(cases) <= maxi):
+        print(f"Attention : {len(cases)} cases au lieu de {demande}.")
+    print(f"{len(cases)} cases, soit environ {len(cases) * 5} secondes de film.")
+    (SORTIE / "scenario.json").write_text(
+        json.dumps(cases, ensure_ascii=False, indent=2), encoding="utf-8")
+    print("Scénario écrit dans sortie/scenario.json : relisez et corrigez-le si besoin.")
+    liberer_lmstudio()
+
+
+def images(seulement=None):
+    liberer_comfy()
+    taille = taille_video()
+    for c in choisir(lire_cases(), seulement):
+        print(f"--- Image, case {c['case']}")
+        wf = charger_workflow(WF_IMAGE)
+        ecrire_texte(wf, trouver_prompt(wf), c["image"])
+        if taille:   # même format que la vidéo, pour éviter le recadrage
+            for n in wf.values():
+                i = n["inputs"]
+                if isinstance(i.get("width"), int) and isinstance(i.get("height"), int):
+                    i["width"], i["height"] = taille
+            print(f"     (taille de l'image : {taille[0]}x{taille[1]})")
+        executer(wf, SORTIE / f"case_{c['case']:02d}")
+
+
+def videos(seulement=None):
+    liberer_comfy()
+    for c in choisir(lire_cases(), seulement):
+        trouves = sorted(SORTIE.glob(f"case_{c['case']:02d}.*"))
+        if not trouves:
+            sys.exit(f"Image de la case {c['case']} absente : lancez d'abord « images ».")
+        print(f"--- Vidéo, case {c['case']}")
+        with trouves[0].open("rb") as f:
+            r = requests.post(f"{COMFY}/upload/image", files={"image": f},
+                              data={"overwrite": "true"}, timeout=60)
+        r.raise_for_status()
+        wf = charger_workflow(WF_VIDEO)
+        for n in noeuds(wf, TITRE_T2V):
+            n["inputs"]["value"] = False
+        for n in noeuds(wf, TITRE_AMELIORATION):
+            n["inputs"]["value"] = AMELIORER_PROMPT
+        ecrire_texte(wf, trouver_prompt(wf), c.get("video") or c["mouvement"])
+        trouver_image(wf)["image"] = r.json()["name"]
+        executer(wf, SORTIE / f"clip_{c['case']:02d}")
+
+
+def montage():
+    clips = [SORTIE / f"clip_{c['case']:02d}.mp4" for c in lire_cases()]
+    manquants = [p.name for p in clips if not p.exists()]
+    if manquants:
+        sys.exit(f"Clips manquants : {manquants}")
+    liste = SORTIE / "liste.txt"
+    liste.write_text("".join(f"file '{p.name}'\n" for p in clips))
+    subprocess.run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(liste),
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
+                    str(SORTIE / "film.mp4")], check=True)
+    print("Film prêt : sortie/film.mp4")
+
+
+if __name__ == "__main__":
+    etapes = {"verifier": verifier, "scenario": scenario, "images": images,
+              "videos": videos, "montage": montage}
+    if len(sys.argv) < 2 or sys.argv[1] not in etapes:
+        sys.exit(__doc__)
+    SORTIE.mkdir(exist_ok=True)
+    etapes[sys.argv[1]](*sys.argv[2:])

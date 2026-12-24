@@ -1,0 +1,149 @@
+SÉRIE DOCUMENTAIRE : THOMAS SANKARA
+Fichier de travail pour bd_animee.py — mode auto
+
+NOTE HISTORIQUE ET ÉDITORIALE
+Ce découpage adapte les éléments présents dans l'extrait fourni de Biographie de Thomas Sankara, de Bruno Jaffré (édition revue et augmentée, 2007). L'extrait couvre surtout les origines, l'enfance, la scolarité primaire et le début du parcours au lycée. Il ne raconte pas toute la vie de Sankara. Ne pas inventer les épisodes historiques absents. Les dialogues ajoutés pour la BD doivent être considérés comme des dialogues de reconstitution, et non comme des citations authentiques, sauf indication explicite.
+
+CONSIGNES GÉNÉRALES POUR LA COHÉRENCE VISUELLE
+- Personnage principal : Thomas Isidore Noël Sankara.
+- Faire évoluer son âge et son apparence progressivement d'une saison à l'autre.
+- Enfant : garçon africain à la silhouette plutôt fine, regard vif et attentif. Ne pas lui donner prématurément l'apparence de l'adulte célèbre.
+- Les décors doivent respecter l'époque : Haute-Volta des années 1950 et 1960, Yako, Gaoua, puis Bobo-Dioulasso.
+- Garder une continuité des personnages secondaires : parents, frères et sœurs, camarades, instituteurs et religieux.
+- Vêtements, bâtiments, objets et véhicules adaptés à la période.
+- Ton biographique, humain et nuancé. Ne pas transformer les scènes en légendes ni attribuer au jeune Thomas des pensées ou des paroles non documentées.
+
+============================================================
+SAISON 1 — NAISSANCE ET RACINES FAMILIALES
+============================================================
+
+Résumé :
+Dans la Haute-Volta de l'époque coloniale, Thomas Isidore Noël Sankara naît le 21 décembre 1949 à Yako. Le récit présente son foyer et les origines peul-mossi de la famille Sankara, appelées Silmi-moose. Cette histoire familiale s'inscrit dans les rencontres anciennes entre communautés peules et mossies, leurs échanges, leurs alliances et leur vie sur des territoires partagés.
+
+Épisode 1 — Un enfant naît à Yako
+Le 21 décembre 1949, à Yako, un enfant vient au monde dans la famille Sankara. Il reçoit le nom de Thomas Isidore Noël Sankara. La Haute-Volta est alors sous administration coloniale. Introduire le spectateur dans la ville, la maison familiale et la vie quotidienne de l'époque.
+
+Épisode 2 — Les racines de la famille Sankara
+Présenter les origines peul-mossi de la famille. Le récit explique que les communautés peules et mossies ont partagé des territoires, noué des alliances et entretenu des relations au fil de l'histoire. Éviter les clichés et les représentations simplistes.
+
+Épisode 3 — Le foyer et les premières années
+Présenter les parents de Thomas, Joseph Sankara et sa mère, ainsi que la vie familiale. Le métier de gendarme exercé par son père entraîne des changements d'affectation et de résidence. La famille constitue le premier cadre d'éducation du jeune Thomas.
+
+Fin de saison :
+Thomas a désormais un nom, une famille et une histoire. Son caractère va se construire au contact de ses proches, de l'école et de la société qui l'entoure.
+
+============================================================
+SAISON 2 — L'ENFANCE À GAOUA : LE SENS DE LA JUSTICE
+============================================================
+
+Résumé :
+À Gaoua, Thomas grandit dans un environnement familial et communautaire vivant. Il observe les relations entre adultes et enfants, les difficultés quotidiennes et les injustices. Très tôt, il manifeste une attention particulière envers les plus faibles, une forte curiosité et une personnalité affirmée.
+
+Épisode 1 — La vie dans le camp de gendarmerie
+La famille vit dans un environnement où les familles de gendarmes se côtoient. Les enfants jouent ensemble et apprennent les règles de la vie collective. Thomas observe les adultes et les tensions qui traversent parfois les familles.
+
+Épisode 2 — Défendre les plus petits
+Thomas n'accepte pas que les plus grands s'en prennent aux plus petits. Il intervient pour défendre un enfant menacé et refuse de partir tant que le plus faible n'est pas à l'abri. Pour lui, la force ne donne pas le droit d'humilier autrui.
+
+Épisode 3 — Un enfant qui ose contester
+Lorsqu'il juge une décision injuste, Thomas n'hésite pas à le dire. Il peut contester les décisions des adultes ou des gendarmes lorsqu'il estime que les preuves sont insuffisantes ou que quelqu'un est traité injustement.
+
+Épisode 4 — Le respect du travail
+Thomas remarque que certains enfants employés pour aider dans les maisons ne sont pas toujours correctement rémunérés. Il rappelle aux adultes qu'un travail mérite une juste rémunération.
+
+Épisode 5 — La solidarité familiale
+Thomas est proche de sa sœur Marie-Denise, qui connaît des difficultés de santé. Il l'aide dans ses tâches et dans ses études. En grandissant parmi plusieurs frères et sœurs, il apprend progressivement le sens des responsabilités.
+
+Épisode 6 — Le pain à partager
+Un jour, Thomas se retrouve avec une petite somme d'argent qu'il ne sait pas comment utiliser. Sa mère lui conseille d'acheter du pain et de le partager avec ses camarades. Le geste le soulage : l'argent peut servir à faire plaisir aux autres.
+
+Fin de saison :
+À Gaoua, Thomas découvre que la dignité, la justice et la solidarité se manifestent dans les gestes ordinaires et dans la manière de traiter les autres.
+
+============================================================
+SAISON 3 — L'ÉCOLE, LA FOI ET LE GOÛT DE L'AVENTURE
+============================================================
+
+Résumé :
+Thomas se distingue par ses résultats scolaires, son sérieux et sa curiosité. Il fréquente l'église, participe à des activités de jeunesse et aime les aventures en plein air. Il développe son esprit d'initiative, son sens de l'organisation et son goût pour les questions difficiles.
+
+Épisode 1 — Un élève brillant
+À l'école primaire, Thomas obtient de bons résultats, notamment en calcul et en français. Il participe aux activités scolaires, s'intéresse au jardin de l'école et joue dans de petites pièces de théâtre. Il lit beaucoup, notamment des bandes dessinées et des histoires d'aventure.
+
+Épisode 2 — Les questions d'un enfant de chœur
+Thomas fréquente régulièrement l'église et sert comme enfant de chœur. Il prend son éducation religieuse au sérieux, mais ne se contente pas de réciter les leçons : il pose des questions sur Dieu, Jésus, Marie, le paradis et l'enfer. Il cherche à comprendre le sens des enseignements.
+
+Épisode 3 — Les Cœurs vaillants
+Avec le mouvement des Cœurs vaillants lié à l'Église, Thomas participe à des sorties en brousse. Les enfants apprennent à marcher longtemps, à préparer leur nourriture, à surmonter leurs peurs et à s'entraider. Thomas apprécie l'aventure et veille sur les plus jeunes.
+
+Épisode 4 — Le petit chef
+Thomas organise parfois lui-même des expéditions avec ses camarades. Lors des jeux de guerre, il fait preuve d'imagination, de sang-froid et de sens tactique. Ces jeux révèlent un tempérament de meneur, sans qu'il faille en faire déjà un héros politique.
+
+Épisode 5 — Le choix de sa propre voie
+Les prêtres espèrent que Thomas entrera au séminaire. Il laisse d'abord penser qu'il suivra cette voie, mais après sa réussite à l'examen d'entrée en sixième, il choisit finalement le lycée. Ce choix surprend son entourage et marque une première affirmation de son indépendance.
+
+Fin de saison :
+Thomas quitte progressivement l'enfance. Il a appris à étudier, à questionner, à prendre des initiatives et à choisir sa propre direction.
+
+============================================================
+SAISON 4 — BOBO-DIOULASSO : GRANDIR LOIN DE SA FAMILLE
+============================================================
+
+Résumé :
+Admis en sixième, Thomas part étudier à Bobo-Dioulasso, au lycée Ouezzin-Coulibaly. Loin de sa famille, il découvre les difficultés de la vie en ville, l'incertitude du logement et les limites des aides disponibles. Cette expérience l'oblige à se débrouiller, à persévérer et à compter sur ses études et ses amitiés.
+
+Épisode 1 — Le départ pour Bobo
+Thomas quitte Gaoua pour rejoindre le lycée Ouezzin-Coulibaly à Bobo-Dioulasso. Il découvre une ville beaucoup plus grande que celle qu'il connaît et arrive avec l'espoir de commencer une nouvelle étape de sa vie.
+
+Épisode 2 — Une rentrée inattendue
+À son arrivée, Thomas apprend que la rentrée est reportée pour des raisons d'intendance. Il se retrouve sans solution immédiate. Fatigué et désorienté, il cherche un endroit où passer la nuit et demande finalement l'hospitalité à une famille qui accepte de l'accueillir.
+
+Épisode 3 — Trouver sa place
+La rentrée peut enfin commencer. Thomas rencontre Fidèle Toé, qui devient un ami proche. Mais les deux élèves découvrent qu'ils ne peuvent pas intégrer l'internat en raison de la situation professionnelle de leurs parents. Thomas doit accepter une période d'hébergement précaire.
+
+Épisode 4 — Apprendre à se débrouiller
+Thomas refuse de devenir une charge pour la famille qui l'héberge. Il écrit au directeur du lycée pour expliquer sa situation et demander une place à l'internat. Il traverse une période difficile, mais ne renonce pas à ses études.
+
+Épisode 5 — Le vélo et la liberté
+Son père lui fait parvenir un vélo. Avec Fidèle, lui aussi à bicyclette, Thomas découvre davantage Bobo-Dioulasso. Les trajets vers le lycée, les montées difficiles et les descentes deviennent des moments de liberté et d'amitié.
+
+Épisode 6 — La force de l'étude
+Grâce à ses résultats scolaires, Thomas finit par obtenir une place à l'internat en classe de cinquième. Il peut alors se consacrer davantage à ses études. Il remarque aussi que les enseignants du lycée sont encore français, ce qui nourrit ses interrogations sur la réalité de l'indépendance de la Haute-Volta.
+
+Fin de saison :
+Thomas a quitté le cadre protecteur de sa famille. Les difficultés de Bobo lui ont appris l'endurance, l'autonomie et la valeur de l'éducation. Son regard sur son pays commence à s'élargir.
+
+============================================================
+SAISON 5 — UNE JEUNESSE FACE À L'AVENIR DU PAYS
+============================================================
+
+Résumé :
+Cette saison approfondit les interrogations de Thomas et de ses camarades sur l'indépendance de la Haute-Volta. Les jeunes élèves découvrent les contradictions d'un pays récemment indépendant, alors que leur formation reste encore largement encadrée par des enseignants venus de France.
+
+Épisode 1 — Une génération face à l'indépendance
+Au lycée, Thomas et ses camarades constatent que les enseignants sont encore français. Cette réalité les amène à s'interroger sur la portée de l'indépendance et sur la place que les jeunes Africains doivent prendre dans la construction de leur pays.
+
+Épisode 2 — Amitiés et apprentissages
+Thomas poursuit ses études et consolide ses liens avec Fidèle Toé et d'autres camarades. Les expériences partagées, les difficultés matérielles et les exigences scolaires contribuent à construire des amitiés durables.
+
+Épisode 3 — Le caractère se forge
+Les difficultés rencontrées depuis son départ de Gaoua renforcent chez Thomas la discipline et la persévérance. Il comprend que les connaissances et le travail peuvent ouvrir des possibilités et donner les moyens de contribuer à la société.
+
+Fin de saison :
+Le jeune Thomas n'est pas encore le dirigeant que l'histoire retiendra. Il est un élève en formation, attentif aux réalités de son époque et de plus en plus conscient des responsabilités qui attendent sa génération.
+
+============================================================
+SUITES À DOCUMENTer AVANT DE CRÉER D'AUTRES SAISONS
+============================================================
+
+L'extrait fourni ne donne pas suffisamment d'informations pour raconter de façon fiable :
+- la suite complète de sa scolarité ;
+- son entrée et sa formation dans l'armée ;
+- ses premières responsabilités militaires et politiques ;
+- les événements qui conduisent au 4 août 1983 ;
+- la révolution, les réformes et les réalisations de 1983 à 1987 ;
+- les tensions politiques et la rupture du 15 octobre 1987 ;
+- sa mort et les débats historiques autour de son assassinat ;
+- son héritage au Burkina Faso et à l'international.
+
+Pour écrire ces saisons, ajouter d'autres sources fiables et confronter les versions. Ne pas demander au modèle de combler les lacunes par invention. Le mode AUTO de bd_animee.py pourra choisir le nombre de cases pour chaque épisode selon sa longueur et ses événements.

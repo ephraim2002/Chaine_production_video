@@ -1,0 +1,33 @@
+SÉRIE DOCUMENTAIRE : THOMAS SANKARA
+Fichier de travail pour bd_animee.py — mode auto
+
+NOTE HISTORIQUE ET ÉDITORIALE
+Ce découpage adapte les éléments présents dans l'extrait fourni de Biographie de Thomas Sankara, de Bruno Jaffré (édition revue et augmentée, 2007). L'extrait couvre surtout les origines, l'enfance, la scolarité primaire et le début du parcours au lycée. Il ne raconte pas toute la vie de Sankara. Ne pas inventer les épisodes historiques absents. Les dialogues ajoutés pour la BD doivent être considérés comme des dialogues de reconstitution, et non comme des citations authentiques, sauf indication explicite.
+
+CONSIGNES GÉNÉRALES POUR LA COHÉRENCE VISUELLE
+- Personnage principal : Thomas Isidore Noël Sankara.
+- Faire évoluer son âge et son apparence progressivement d'une saison à l'autre.
+- Enfant : garçon africain à la silhouette plutôt fine, regard vif et attentif. Ne pas lui donner prématurément l'apparence de l'adulte célèbre.
+- Les décors doivent respecter l'époque : Haute-Volta des années 1950 et 1960, Yako, Gaoua, puis Bobo-Dioulasso.
+- Garder une continuité des personnages secondaires : parents, frères et sœurs, camarades, instituteurs et religieux.
+- Vêtements, bâtiments, objets et véhicules adaptés à la période.
+- Ton biographique, humain et nuancé. Ne pas transformer les scènes en légendes ni attribuer au jeune Thomas des pensées ou des paroles non documentées.
+
+============================================================
+SAISON 1 — NAISSANCE ET RACINES FAMILIALES
+============================================================
+
+Résumé :
+Dans la Haute-Volta de l'époque coloniale, Thomas Isidore Noël Sankara naît le 21 décembre 1949 à Yako. Le récit présente son foyer et les origines peul-mossi de la famille Sankara, appelées Silmi-moose. Cette histoire familiale s'inscrit dans les rencontres anciennes entre communautés peules et mossies, leurs échanges, leurs alliances et leur vie sur des territoires partagés.
+
+Épisode 1 — Un enfant naît à Yako
+Le 21 décembre 1949, à Yako, un enfant vient au monde dans la famille Sankara. Il reçoit le nom de Thomas Isidore Noël Sankara. La Haute-Volta est alors sous administration coloniale. Introduire le spectateur dans la ville, la maison familiale et la vie quotidienne de l'époque.
+
+Épisode 2 — Les racines de la famille Sankara
+Présenter les origines peul-mossi de la famille. Le récit explique que les communautés peules et mossies ont partagé des territoires, noué des alliances et entretenu des relations au fil de l'histoire. Éviter les clichés et les représentations simplistes.
+
+Épisode 3 — Le foyer et les premières années
+Présenter les parents de Thomas, Joseph Sankara et sa mère, ainsi que la vie familiale. Le métier de gendarme exercé par son père entraîne des changements d'affectation et de résidence. La famille constitue le premier cadre d'éducation du jeune Thomas.
+
+Fin de saison :
+Thomas a désormais un nom, une famille et une histoire. Son caractère va se construire au contact de ses proches, de l'école et de la société qui l'entoure.
