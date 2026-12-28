@@ -5,11 +5,12 @@ Ordre d'utilisation :
   python bd_animee.py verifier                 contrôle toute l'installation
   python bd_animee.py scenario histoire.txt 3  découpe l'histoire en 3 cases
   python bd_animee.py scenario histoire.txt auto  le modèle choisit le nombre de cases
+  python bd_animee.py importer plan.docx       scénario depuis un fichier Word (vos propres images)
   python bd_animee.py images                   (ou : images 2  pour la case 2)
   python bd_animee.py videos                   (ou : videos 2)
   python bd_animee.py montage                  assemble sortie/film.mp4
 """
-import copy, json, os, random, shutil, subprocess, sys, time
+import base64, copy, json, os, random, re, shutil, subprocess, sys, time
 from pathlib import Path
 
 import requests
@@ -51,6 +52,62 @@ Dialogue: qui parle, description de la voix, puis la réplique entre guillemets,
 Audio: ambiances sonores et musique.
 
 "dialogue" (en français) : la réplique, pour la relecture."""
+
+
+CONSIGNE_IMPORT = """Tu es réalisateur de films d'animation. Tu reçois un ou plusieurs plans d'une bande dessinée
+animée, extraits d'un document Word en français. Chaque plan devient une vidéo de 5 secondes, animée à
+partir d'une image déjà dessinée. Transforme chaque plan en mise en scène riche, vivante et réaliste.
+Réponds avec un objet JSON {"cases": [...]}, un élément par plan, dans l'ordre du document.
+
+FIDÉLITÉ
+- Reprends TOUTES les actions et TOUTES les interdictions du document (mains fixes, objet immobile, sans sourire...).
+- N'ajoute aucun personnage, objet important, événement ni réplique. Ne fusionne et n'invente aucun plan.
+- Tu peux enrichir par des détails discrets et plausibles : respiration, battement de paupières, regard,
+  micro-expression, tissu qui bouge. Ils ne contredisent jamais le document.
+- Si l'image du plan est jointe, elle fait foi : décris seulement les personnages, objets et décors qu'on y voit.
+- N'ajoute aucun geste de la main, contact ou caresse absent du document. Le bébé ou l'objet tenu ne change pas de place.
+- N'invente jamais lunettes, chapeau, meuble, mur, rideau ou vêtement. Lieu non précisé et pas d'image :
+  écris "Same setting as in the reference image."
+
+RÉALISME
+- Des gestes lents, petits et physiquement possibles en 5 secondes. Un seul geste principal par personnage.
+- Décris ce qu'on VOIT : écris "her brows tighten and her chest rises", pas "she is in pain".
+- Désigne chaque personnage par son nom ou son rôle, jamais seulement par "he" ou "she".
+
+CHAMPS (tous en ANGLAIS, sauf "plan" et "texte")
+- "plan" : l'intitulé du plan, recopié du document.
+- "image" : 2 phrases décrivant l'image de départ.
+- "scene" : 2 ou 3 phrases. Lieu, époque, lumière, atmosphère, éléments du décor qui bougent ou restent stables.
+- "characters" : chaque personnage présent, avec son rôle, sa position, son attitude et son expression.
+  Personne dans le plan : "No characters in this shot."
+  N'invente ni vêtements ni couleurs absents du document : l'image les montre déjà.
+- "contraintes" : tout ce que le document veut immobile, stable, absent ou interdit
+  dans CE plan, et rien d'autre. Sans contrainte : "Everything else stays stable."
+- "action" : 4 à 6 phrases qui respectent "contraintes" et reprennent chaque mouvement du document,
+  y compris animaux, feuillage et flamme, avec ce minutage : "From 0 to 2 seconds, ... From 2 to 4 seconds, ...
+  From 4 to 5 seconds, ...". Qui bouge, quelle partie du corps, comment. Aucune parole citée ici.
+- "camera" : le mouvement de caméra du document, son rythme et le sujet cadré. "Rapprochement" = "Slow push-in",
+  "recul" = "Slow pull-back", "caméra fixe" ou aucune indication = "Static camera."
+- "audio" : tous les bruitages du document, traduits et décrits (proche, lointain, doux...). Aucune musique
+  si le document n'en demande pas.
+- "repliques" : une entrée par réplique, dans l'ordre ; liste vide si personne ne parle.
+  - "personnage" : qui parle, en anglais (nom propre, ou rôle : "The midwife",
+    "The girl in red") ; "Narrator" seulement pour un narrateur.
+  - "voix" : âge, timbre et émotion de la voix, en anglais (ex. "warm, tired voice of a young woman").
+  - "texte" : la réplique en FRANÇAIS, recopiée mot pour mot. Jamais de bruitages ici.
+
+Ignore le prompt négatif et les notes de production. Ne recopie pas les consignes de style : elles sont ajoutées ensuite.
+
+EXEMPLE du niveau de détail attendu pour "action" (autre histoire, ne pas recopier) :
+"From 0 to 2 seconds, the old fisherman slowly lowers his eyes to the net on his knees, his shoulders sinking as
+he breathes out. From 2 to 4 seconds, his right thumb slides along one knot while his left hand stays still, and
+the edge of his sleeve trembles in the breeze. From 4 to 5 seconds, he blinks once and the corner of his mouth
+lifts slightly. The boat and the horizon stay steady."
+"""
+
+STYLE_VIDEO = ("hand-drawn 2D animation in the exact style of the reference image, {STYLE}. "
+               "Smooth, deliberate, natural animation. Faces, skin tones, clothing, black hatching, "
+               "earthy palette, light and textures stay consistent with the reference image.")
 
 
 # ---------- LM Studio ----------
@@ -238,6 +295,38 @@ def executer(wf, destination):
     sys.exit("Aucun fichier produit : le workflow a-t-il un nœud Save Image / Save Video ?")
 
 
+IMAGES_EXT = (".png", ".jpg", ".jpeg", ".webp")
+DOSSIER_PLANS = Path("plans")
+
+
+def trouver_image_case(n):
+    """Image du plan n : sortie/case_01.png, plans/plan_1.jpg, plans/1.png, etc."""
+    noms = [f"case_{n:02d}", f"case_{n}", f"plan_{n:02d}", f"plan_{n}",
+            f"plan{n}", f"plan {n}", f"{n:02d}", f"{n}"]
+    for dossier in (SORTIE, DOSSIER_PLANS):
+        if not dossier.exists():
+            continue
+        presents = {f.name.lower(): f for f in dossier.iterdir() if f.is_file()}
+        for nom in noms:
+            for ext in IMAGES_EXT:
+                if f"{nom}{ext}" in presents:
+                    return presents[f"{nom}{ext}"]
+    return None
+
+
+def taille_image(chemin):
+    if not shutil.which("ffprobe"):
+        return None
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0",
+                        "-show_entries", "stream=width,height", "-of", "csv=p=0",
+                        str(chemin)], capture_output=True, text=True)
+    try:
+        largeur, hauteur = r.stdout.strip().split(",")[:2]
+        return int(largeur), int(hauteur)
+    except ValueError:
+        return None
+
+
 def lire_cases():
     p = SORTIE / "scenario.json"
     if not p.exists():
@@ -271,6 +360,11 @@ def verifier():
     except Exception:
         ligne(False, "ComfyUI ne répond pas sur " + COMFY)
     ligne(bool(shutil.which("ffmpeg")), "FFmpeg installé")
+    try:
+        import docx  # noqa: F401
+        print("     (python-docx installé : la commande importer est disponible)")
+    except ImportError:
+        print("     (python-docx absent : nécessaire seulement pour importer ; pip install python-docx)")
 
     for chemin, sortie in ((WF_IMAGE, "SaveImage"), (WF_VIDEO, "SaveVideo")):
         if not chemin.exists():
@@ -377,10 +471,215 @@ def scenario(fichier=None, nb="3"):
     liberer_lmstudio()
 
 
+def lire_docx(chemin):
+    """Texte d'un fichier Word, dans l'ordre (paragraphes et tableaux)."""
+    try:
+        import docx
+        from docx.table import Table
+        from docx.text.paragraph import Paragraph
+    except ImportError:
+        sys.exit("Il manque python-docx : pip install python-docx")
+    if not chemin.exists():
+        sys.exit(f"Fichier introuvable : {chemin}")
+    if chemin.suffix.lower() != ".docx":
+        sys.exit("Enregistrez d'abord le document au format .docx (Fichier > Enregistrer sous).")
+    d = docx.Document(str(chemin))
+    lignes = []
+    for el in d.element.body.iterchildren():
+        if el.tag.endswith("}p"):
+            t = Paragraph(el, d).text.strip()
+            if t:
+                lignes.append(t)
+        elif el.tag.endswith("}tbl"):
+            for ligne in Table(el, d).rows:
+                cellules = []
+                for cell in ligne.cells:
+                    t = " ".join(p.text.strip() for p in cell.paragraphs if p.text.strip())
+                    if t and t not in cellules:      # cellules fusionnées : une seule fois
+                        cellules.append(t)
+                if cellules:
+                    lignes.append(" | ".join(cellules))
+    texte = "\n".join(lignes)
+    if not texte.strip():
+        sys.exit("Le document est vide, ou ne contient que des images.")
+    return texte
+
+
+def decouper_plans(texte):
+    """Un bloc de texte par plan (« Plan 1 », « Shot 2 »...), sinon le document entier."""
+    debuts = list(re.finditer(r"(?im)^\s*(?:plan|shot)\s*n?°?\s*0*(\d+)\b", texte))
+    numeros = [m.group(1) for m in debuts]
+    if not debuts or len(set(numeros)) != len(numeros):
+        return [texte], False
+    fins = [m.start() for m in debuts[1:]] + [len(texte)]
+    return [texte[m.start():f].strip() for m, f in zip(debuts, fins)], True
+
+
+def repliques_document(source):
+    """Répliques « Nom : texte » écrites sous un titre Dialogues / Voix off."""
+    partie = re.split(r"(?im)^\s*(?:dialogues?|voix off|répliques?)\b.*$", source, maxsplit=1)
+    trouvees = re.findall(r"(?m)^([^:\n]{1,40}?)\s*:\s*(.+)$", partie[1] if len(partie) > 1 else "")
+    return [(nom, texte) for nom, texte in trouvees
+            if not re.match(r"(?i)bruit|audio|son\b|ambiance|musique|note", nom)]
+
+
+def schema_import(nb_repliques=0):
+    texte = {"type": "string", "minLength": 2}
+    replique = {"personnage": texte, "voix": texte, "texte": texte}
+    champs = {c: {"type": "string", "minLength": 12} if c != "plan" else texte for c in ("plan", "image", "scene", "characters", "contraintes", "action", "camera", "audio")}
+    champs["repliques"] = {"type": "array", "minItems": nb_repliques, "items": {
+        "type": "object", "required": list(replique), "properties": replique}}
+    return {"type": "object", "required": ["cases"], "properties": {"cases": {
+        "type": "array", "items": {"type": "object", "required": list(champs), "properties": champs}}}}
+
+
+def normaliser(texte):
+    """Pour comparer deux textes sans tenir compte de la ponctuation ni des espaces."""
+    return " ".join(re.findall(r"\w+", texte.lower()))
+
+
+def defauts_plan(c, source):
+    """Ce qui manque dans un plan produit par le modèle (liste vide si tout est bon)."""
+    d = [f"« {k} » est vide" for k in ("image", "scene", "characters", "action", "camera", "audio")
+         if not str(c.get(k) or "").strip()]
+    action = str(c.get("action") or "")
+    if len(action.split()) < 45 or len(re.findall(r"(?i)from \d", action)) < 2:
+        d.append("« action » est trop courte ou sans minutage (From 0 to 2 seconds, ...)")
+    for k in ("image", "scene", "characters", "contraintes", "action", "camera", "audio"):
+        if len(re.findall(r"(?i)\b(?:le|la|les|de|des|une|est|dans|avec|sur|du|et|ses|sa)\b|[éèêàç]", str(c.get(k)))) >= 2:
+            d.append(f"« {k} » est en français : écris-le en anglais")
+    camera = str(c.get("camera") or "")
+    if re.search(r"(?i)rapprochement|zoom avant", source) and not re.search(r"(?i)push|zoom.{0,6}in|closer", camera):
+        d.append('« camera » doit être un rapprochement : "Slow push-in ..."')
+    if re.search(r"(?i)recul de|zoom arrière", source) and not re.search(r"(?i)pull|zoom.{0,6}out|back", camera):
+        d.append('« camera » doit être un recul : "Slow pull-back ..."')
+    doc = normaliser(source)
+    dites = normaliser(" ".join(str(r["texte"]) for r in c.get("repliques") or []))
+    for nom, texte in repliques_document(source):
+        if normaliser(texte) not in dites:
+            d.append(f"il manque la réplique de {nom} : « {texte} »")
+    for r in c.get("repliques") or []:
+        if normaliser(r["texte"]) not in doc:
+            d.append(f"la réplique « {r['texte']} » n'est pas recopiée mot pour mot")
+    if not c.get("repliques") and re.search(r"(?i)dialogue|voix off|réplique", source):
+        d.append("« repliques » est vide : recopie les répliques du document s'il y en a")
+    return d
+
+
+def assembler_plan(c):
+    """Construit le prompt vidéo complet et le dialogue de relecture."""
+    voix = []
+    for r in c.get("repliques") or []:
+        off = "Voice-over, off-screen narrator" if re.search(r"(?i)narrat|voice-?over|voix off", r["personnage"]) else r["personnage"]
+        voix.append(f'{off} ({r["voix"].strip().rstrip(".")}) says in French: "{r["texte"].strip()}"')
+    sections = [("Style", STYLE_VIDEO.replace("{STYLE}", STYLE)), ("Scene", c["scene"]),
+                ("Characters", c["characters"]),
+                ("Action", f'{c["action"].strip()} {c["contraintes"].strip()}'), ("Camera", c["camera"]),
+                ("Dialogue", "\n".join(voix) or "No dialogue."), ("Audio", c["audio"])]
+    return {"plan": c["plan"], "image": c["image"],
+            "video": "\n\n".join(f"{nom}: {contenu.strip()}" for nom, contenu in sections),
+            "dialogue": "\n".join(f'{r["personnage"]} : {r["texte"].strip()}'
+                                  for r in c.get("repliques") or [])}
+
+
+def demander_plans(url, modele, bloc, un_seul, image=None):
+    """Fait rédiger un bloc par le modèle ; redemande en citant les défauts. Garde le meilleur essai."""
+    demande = bloc + "\n\n(Rappel : tous les champs en anglais, sauf « plan » et « texte ».)"
+    contenu = demande
+    if image:
+        genre = image.suffix.lower().lstrip(".").replace("jpg", "jpeg")
+        donnees = base64.b64encode(image.read_bytes()).decode()
+        contenu = [{"type": "text", "text": demande},
+                   {"type": "image_url", "image_url": {"url": f"data:image/{genre};base64,{donnees}"}}]
+    messages = [{"role": "system", "content": CONSIGNE_IMPORT}, {"role": "user", "content": contenu}]
+    schema = schema_import(len(repliques_document(bloc)) if un_seul else 0)
+    meilleur, moins = None, None
+    for essai in range(3):
+        r = requests.post(f"{url}/chat/completions", timeout=1800, json={
+            "model": modele, "temperature": 0.4, "messages": messages,
+            "response_format": {"type": "json_schema", "json_schema": {
+                "name": "plans", "strict": True, "schema": schema}}})
+        if not r.ok:
+            print("     LM Studio refuse la requête, nouvel essai :", r.text[:200])
+            messages[1]["content"] = demande   # modèle sans vision : on continue sans l'image
+            continue
+        reponse = r.json()["choices"][0]["message"]["content"]
+        try:
+            cases = extraire_cases(reponse)
+            if un_seul:
+                cases = cases[:1]
+            defauts = [d for c in cases for d in defauts_plan(c, bloc)]
+            plans = [assembler_plan(c) for c in cases]
+        except (ValueError, KeyError, TypeError, AttributeError):
+            print("     Réponse illisible, nouvel essai...")
+            continue
+        if not plans:
+            continue
+        if moins is None or len(defauts) < len(moins):
+            meilleur, moins = plans, defauts
+        if not defauts:
+            break
+        if essai < 2:
+            print("     À améliorer, nouvel essai :", " ; ".join(defauts))
+            messages = messages[:2] + [
+                {"role": "assistant", "content": reponse},
+                {"role": "user", "content": "Corrige ces défauts et renvoie le JSON complet : "
+                                            + " ; ".join(defauts)}]
+    if meilleur and moins:
+        print("     Attention, à relire :", " ; ".join(moins))
+    return meilleur
+
+
+def importer(fichier=None):
+    """Scénario depuis un fichier Word : vos images sont fournies, rien n'est généré."""
+    if not fichier:
+        sys.exit("Usage : python bd_animee.py importer plan.docx")
+    texte_doc = lire_docx(Path(fichier))
+    url = lmstudio()
+    modeles = requests.get(f"{url}/models", timeout=10).json()["data"]
+    modele = next(m["id"] for m in modeles if "embed" not in m["id"])
+    print(f"Modèle utilisé : {modele} ; document : {fichier} ({len(texte_doc)} caractères)")
+    blocs, un_seul = decouper_plans(texte_doc)
+    cases = []
+    for i, bloc in enumerate(blocs, 1):
+        print(f"--- {bloc.splitlines()[0][:70] if un_seul else 'Document entier'} ({i}/{len(blocs)})")
+        image = trouver_image_case(i) if un_seul else None
+        print(f"     (image montrée au modèle : {image})" if image else "     (sans image : texte seul)")
+        plans = demander_plans(url, modele, bloc, un_seul, image)
+        if not plans:
+            sys.exit("Le modèle n'a pas produit de JSON valide. Réessayez, ou prenez un modèle plus grand.")
+        if un_seul:
+            plans[0]["plan"] = bloc.splitlines()[0]   # intitulé exact du document
+        cases += plans
+    for i, c in enumerate(cases, 1):
+        c["case"] = i
+        c["image_fournie"] = True
+        c.setdefault("plan", f"Plan {i}")
+    annonces = set(re.findall(r"(?i)\b(?:plan|shot)\s*n?°?\s*0*(\d+)", texte_doc))
+    if annonces and len(annonces) != len(cases):
+        print(f"Attention : le document cite {len(annonces)} plan(s), le modèle en a produit "
+              f"{len(cases)}. Vérifiez sortie/scenario.json.")
+    ancien = SORTIE / "scenario.json"
+    if ancien.exists():
+        shutil.copy(ancien, SORTIE / "scenario_sauvegarde.json")
+        print("L'ancien scénario est conservé dans sortie/scenario_sauvegarde.json")
+    ancien.write_text(json.dumps(cases, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"\n{len(cases)} plans, soit environ {len(cases) * 5} secondes de film.")
+    print("Images à fournir (sortie/ ou plans/) :")
+    for c in cases:
+        n = c["case"]
+        print(f"  {c['plan']:<12} -> sortie/case_{n:02d}.png   ou   plans/plan_{n}.png")
+    print("Relisez sortie/scenario.json, ajoutez vos images, puis : python bd_animee.py videos")
+    liberer_lmstudio()
+
+
 def images(seulement=None):
     liberer_comfy()
     taille = taille_video()
     for c in choisir(lire_cases(), seulement):
+        if c.get("image_fournie"):
+            print(f"--- Case {c['case']} : image fournie par vous, rien à générer.")
+            continue
         print(f"--- Image, case {c['case']}")
         wf = charger_workflow(WF_IMAGE)
         ecrire_texte(wf, trouver_prompt(wf), c["image"])
@@ -396,11 +695,18 @@ def images(seulement=None):
 def videos(seulement=None):
     liberer_comfy()
     for c in choisir(lire_cases(), seulement):
-        trouves = sorted(SORTIE.glob(f"case_{c['case']:02d}.*"))
-        if not trouves:
+        image = trouver_image_case(c["case"])
+        if not image:
+            if c.get("image_fournie"):
+                sys.exit(f"Image du plan {c['case']} absente : placez-la dans sortie/ "
+                         f"(case_{c['case']:02d}.png) ou dans plans/ (plan_{c['case']}.png).")
             sys.exit(f"Image de la case {c['case']} absente : lancez d'abord « images ».")
-        print(f"--- Vidéo, case {c['case']}")
-        with trouves[0].open("rb") as f:
+        print(f"--- Vidéo, case {c['case']} (image : {image})")
+        tv, ti = taille_video(), taille_image(image)
+        if tv and ti and abs(ti[0] / ti[1] - tv[0] / tv[1]) > 0.02:
+            print(f"     Attention : l'image fait {ti[0]}x{ti[1]} et la vidéo {tv[0]}x{tv[1]} : "
+                  "l'image sera recadrée au centre.")
+        with image.open("rb") as f:
             r = requests.post(f"{COMFY}/upload/image", files={"image": f},
                               data={"overwrite": "true"}, timeout=60)
         r.raise_for_status()
@@ -428,8 +734,8 @@ def montage():
 
 
 if __name__ == "__main__":
-    etapes = {"verifier": verifier, "scenario": scenario, "images": images,
-              "videos": videos, "montage": montage}
+    etapes = {"verifier": verifier, "scenario": scenario, "importer": importer,
+              "images": images, "videos": videos, "montage": montage}
     if len(sys.argv) < 2 or sys.argv[1] not in etapes:
         sys.exit(__doc__)
     SORTIE.mkdir(exist_ok=True)
