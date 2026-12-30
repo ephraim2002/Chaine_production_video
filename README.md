@@ -17,6 +17,41 @@ Il y a deux façons de faire un film :
 | Images | générées dans un style BD | les vôtres |
 | Commandes | `scenario` → `images` → `videos` → `montage` | `importer` → `videos` → `montage` |
 
+## L'atelier : l'interface graphique
+
+```bash
+source .venv/bin/activate
+python interface.py
+```
+
+L'atelier s'ouvre dans le navigateur, à l'adresse `http://127.0.0.1:8420`. Il ne demande ni compte ni internet, et n'est accessible que depuis cet ordinateur. Laissez le terminal ouvert ; `Ctrl+C` ferme l'atelier.
+
+Le travail est rangé ainsi :
+
+- un **projet** réunit des planches, avec un style, des personnages et un film complet ;
+- une **planche** a son récit, ses dessins (facultatifs), ses cases et son film ;
+- une **case** a son texte, sa durée, sa mise en scène, son image, son clip et leurs versions précédentes.
+
+**Faire un film**
+
+1. Créez un projet, puis une planche : à partir d'un récit, ou à partir de vos dessins.
+2. Écrivez le récit, ou importez un `.docx` ou un `.txt`. Le panneau de droite montre aussitôt le nombre de cases, la durée et les problèmes à corriger. Un document qui contient « Planche 1 », « Planche 2 »… peut créer une planche pour chacune.
+3. En mode dessins, déposez vos images dans l'onglet **Dessins**.
+4. Cliquez sur le bouton jaune : c'est toujours la prochaine étape. **Tout produire…** enchaîne toutes les étapes qui manquent, après avoir annoncé le temps estimé.
+5. Dans **Cases**, ouvrez une case pour corriger un texte, changer la durée ou refaire l'image ou le clip. La version précédente est gardée et peut être remise.
+6. Regardez et téléchargez le film dans **Film**. **Film complet**, dans le projet, met toutes les planches bout à bout.
+
+**Bon à savoir**
+
+- Une seule production tourne à la fois. La barre du bas montre l'avancement et permet d'arrêter ; ce qui est terminé est gardé.
+- « À refaire » signale une image ou un clip qui ne correspond plus au texte. **C'est bon comme ça** l'accepte tel quel.
+- Un nouveau scénario range les anciennes images et les anciens clips dans `sortie/versions/`, dans le dossier de la planche.
+- Les projets sont dans `projets/`, en fichiers ordinaires, jamais envoyés sur GitHub. Les suppressions vont dans `projets/.corbeille/`, que vous pouvez vider à la main.
+- Pour reprendre un film fait dans le terminal, cliquez sur **Le reprendre ici** à l'accueil.
+- Si le port est pris : `python interface.py --port 9000`.
+
+La suite de ce document décrit l'installation et l'utilisation dans le terminal, qui reste possible.
+
 ## Fonctionnalités
 
 **Mode histoire**
@@ -182,6 +217,7 @@ La commande `images` ne sert pas dans ce mode.
 | `videos 12` | le clip 12 seulement |
 | `videos 12-` | du clip 12 à la fin |
 | `videos 12-14` | les clips 12 à 14 |
+| `videos 2,5,9` | les clips 2, 5 et 9 |
 
 En mode Word, ce numéro est celui du **clip** et non celui du plan, car un plan long donne plusieurs clips. Si vous refaites un clip, refaites aussi les suivants du même plan : chacun part de la dernière image du précédent.
 

@@ -8,3 +8,6 @@ sortie/
 
 # Fichiers de verrouillage de LibreOffice
 .~lock.*#
+
+# Projets de l'atelier (interface.py)
+projets/

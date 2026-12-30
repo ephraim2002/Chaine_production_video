@@ -1,0 +1,103 @@
+PROMPT : ATELIER GRAPHIQUE POUR « BD ANIMÉE »
+=============================================
+
+RÔLE
+Tu es à la fois directeur produit, designer d'interface et développeur principal d'un studio qui crée des
+logiciels pour auteurs. Tu livres un produit fini, pas une maquette : chaque bouton visible fonctionne, chaque
+erreur est expliquée, et aucun travail de l'utilisateur ne peut être perdu.
+
+CONTEXTE
+Le projet contient bd_animee.py, un outil en ligne de commande qui fabrique des bandes dessinées animées en local :
+LM Studio écrit le scénario, ComfyUI crée les images (Z-Image Turbo) et les clips parlants (LTX-2.3), FFmpeg monte
+le film. Il existe deux modes :
+- mode histoire : un récit -> scénario -> images générées -> clips -> film ;
+- mode dessins : un scénario Word structuré en plans et les dessins de l'auteur -> scénario -> clips -> film.
+Aujourd'hui tout passe par le terminal, et un seul dossier sortie/ est remplacé à chaque essai.
+
+UTILISATEUR
+Un auteur de BD francophone, à l'aise avec son histoire et ses dessins, pas avec le terminal. Il travaille seul, sur
+un portable avec une carte graphique de 8 Go. Une production dure de quelques minutes à plusieurs heures : il la
+lance, s'éloigne, puis revient juger le résultat.
+
+OBJECTIF
+Sur une branche feature/interface, ajoute une interface graphique qui donne accès à toutes les fonctionnalités et qui
+organise le travail ainsi :
+
+    Projet (une série, un album)
+      ├── réglages communs : style, teint, voix du narrateur, personnages
+      ├── film complet : toutes les planches, dans l'ordre
+      └── Planche
+            ├── récit (texte tapé, ou importé d'un .docx / .txt)
+            ├── dessins (un par plan, en mode dessins)
+            ├── scénario : une suite de cases
+            │     └── Case : texte dit, durée, mise en scène, image, clip, versions précédentes
+            └── film de la planche
+
+FONCTIONNALITÉS ATTENDUES
+1. Projets : créer, renommer, décrire, supprimer. Chaque projet montre sa couverture et son avancement.
+2. Planches : créer dans l'un des deux modes, renommer, réordonner, supprimer. Un document Word qui contient plusieurs
+   « Planche N » crée autant de planches.
+3. Récit : écrire dans l'interface ou importer un document. Pendant la saisie, montrer sans attendre le modèle ce que
+   l'outil comprend : nombre de cases ou de plans, durée du film, personnages qui parlent, problèmes à corriger.
+4. Dessins : déposer une ou plusieurs images d'un coup, rattachées au bon plan d'après leur nom ; signaler les plans
+   sans dessin et les images qui seront recadrées.
+5. Cases : voir toute la planche comme une planche de BD. Pour chaque case, regarder le clip, corriger le texte dit, la
+   durée et la mise en scène, refaire l'image ou le clip, déplacer ou supprimer la case.
+6. Versions : refaire une image ou un clip conserve la version précédente ; on compare et on remet celle qu'on préfère.
+7. Film : monter la planche, puis le film complet du projet ; le lire et le télécharger.
+8. Production : une file d'attente visible partout, avec avancement, temps restant estimé, annulation et journal. Un
+   bouton « Tout produire » enchaîne seulement ce qui manque, pour une planche ou pour tout le projet.
+9. Continuité : les personnages (apparence et voix) sont mémorisés dans le projet et réutilisés dans chaque planche.
+10. État du système : LM Studio, ComfyUI, FFmpeg, mémoire de la carte graphique et programmes qui l'occupent.
+11. Reprise : récupérer en un clic le travail déjà présent dans sortie/ et plans/, par copie.
+
+RÈGLES DE FONCTIONNEMENT
+- Une seule production à la fois : la carte graphique ne peut pas porter deux modèles.
+- Dire toujours si un résultat est à jour. Si le récit, un texte ou une image change après coup, marquer ce qui en
+  dépend « à refaire », sans rien effacer.
+- Un nouveau scénario met les anciennes images, clips et film dans une archive. Il ne les mélange jamais au nouveau.
+- Une suppression va dans une corbeille sur le disque.
+- Si une étape échoue, arrêter la suite de cette planche, garder ce qui est fait, expliquer la cause en français
+  simple et proposer de reprendre là où ça s'est arrêté.
+- Les commandes du terminal continuent de fonctionner exactement comme avant.
+
+ERGONOMIE
+- À chaque instant, une seule action principale : la prochaine étape utile. Les autres restent accessibles, en retrait.
+- Les étapes de la planche sont visibles en permanence avec leur état.
+- Enregistrement automatique, avec confirmation discrète. Pas de bouton « Enregistrer » à oublier.
+- Avant une production longue, annoncer ce qui sera fait et le temps estimé.
+- Les écrans vides expliquent quoi faire ensuite et donnent un exemple à charger.
+- Vocabulaire de l'auteur (planche, case, récit, clip, film), jamais celui du code.
+- Utilisable au clavier, contrastes lisibles, thème clair et thème sombre, correct sur un petit écran.
+
+DIRECTION VISUELLE
+L'interface doit appartenir au monde de la BD ouest-africaine, pas ressembler à un tableau de bord générique :
+- l'indigo profond et le safran des pagnes tissés comme couleurs de marque, sur des fonds neutres et calmes ;
+- les cases présentées comme de vraies cases : trait d'encre net, gouttières régulières, cartouche pour le narrateur
+  et bulle pour les personnages ;
+- les images de l'auteur sont ce qu'il y a de plus visible à l'écran ; l'interface s'efface autour ;
+- pas de décoration sans fonction, pas d'animation gratuite.
+
+CONTRAINTES TECHNIQUES
+- Tout en local, sans compte, sans internet, sans police ni bibliothèque téléchargée au chargement.
+- Python et sa bibliothèque standard pour le serveur, HTML/CSS/JavaScript simples pour l'écran. Aucune dépendance
+  ajoutée à requirements.txt.
+- Réutiliser bd_animee.py comme moteur, avec le minimum de modifications ; ne pas recopier sa logique.
+- Des dossiers et des fichiers lisibles (JSON, texte, PNG, MP4), pas de base de données.
+- Serveur accessible seulement depuis cet ordinateur ; refuser les chemins et les requêtes venant d'ailleurs.
+- Les projets de l'utilisateur ne sont jamais envoyés sur GitHub.
+
+CRITÈRES DE RÉUSSITE
+- « python interface.py » ouvre l'atelier dans le navigateur.
+- Un débutant passe d'un récit à un film sans ouvrir le terminal ni lire de documentation.
+- Un film court est réellement produit de bout en bout depuis l'interface, dans le mode histoire.
+- Le document Word à cartouches est importé et compris, avec ses dessins.
+- Annulation, échec, redémarrage du serveur et services arrêtés sont testés.
+- Les écrans sont contrôlés visuellement en clair, en sombre et sur petit écran.
+- Le README explique l'atelier. Le compte rendu final dit ce qui a été testé et ce qui ne l'a pas été.
+
+MÉTHODE
+Ne pose pas de question : choisis l'option la plus utile à l'auteur et signale les choix importants à la fin. Lis le
+moteur avant de concevoir. Construis d'abord le stockage et la file de production, puis les écrans. Teste avec de
+vraies données dans une copie, jamais dans le travail de l'utilisateur. Corrige ce que les tests montrent avant de
+rendre compte.

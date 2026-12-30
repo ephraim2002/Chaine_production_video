@@ -17,8 +17,9 @@ import requests
 
 COMFY = "http://127.0.0.1:8188"
 SORTIE = Path("sortie")
-WF_IMAGE = Path("workflow_image.json")
-WF_VIDEO = Path("workflow_video.json")
+ICI = Path(__file__).resolve().parent
+WF_IMAGE = next((p for p in (Path("workflow_image.json"), ICI / "workflow_image.json") if p.exists()), Path("workflow_image.json"))
+WF_VIDEO = next((p for p in (Path("workflow_video.json"), ICI / "workflow_video.json") if p.exists()), Path("workflow_video.json"))
 
 # Interrupteurs du workflow LTX-2.3 (titres tels qu'ils apparaissent dans l'export)
 TITRE_T2V = "Switch to Text to Video?"                 # doit rester sur False (image vers vidéo)
@@ -45,6 +46,13 @@ STYLE_HISTOIRE = ("2D hand-drawn anime comic illustration, clean thin dark outli
                   "simple two-tone shadows, large expressive eyes, simplified faces, soft painted "
                   "background, clear turquoise sky, fresh natural colors")
 TEINT = "Black West African, dark brown skin, black hair"
+
+# Réglages d'un projet de l'atelier (interface.py) : ils remplacent ceux du dessus. Absent en ligne de commande.
+REGLAGES = json.loads(Path("reglages.json").read_text(encoding="utf-8")) if Path("reglages.json").exists() else {}
+STYLE = REGLAGES.get("style_dessins") or STYLE
+STYLE_HISTOIRE = REGLAGES.get("style_histoire") or STYLE_HISTOIRE
+TEINT = REGLAGES.get("teint") or TEINT
+VOIX_NARRATEUR = REGLAGES.get("voix_narrateur") or VOIX_NARRATEUR
 
 CONSIGNE_FICHES = """Tu es directeur artistique d'une bande dessinée animée qui se passe en Afrique de l'Ouest.
 Lis l'histoire et prépare les fiches qui garderont personnages et lieux identiques dans toutes les cases.
@@ -256,6 +264,18 @@ def liberer_lmstudio():
         print("Pensez à cliquer sur Eject dans LM Studio.")
 
 
+def reprendre_personnages(personnages):
+    """Garde l'apparence et la voix des personnages déjà connus du projet, puis note ceux de cette planche.
+    personnages : {nom: fiche} ; les fiches sont complétées sur place."""
+    connus = {n.lower(): f for n, f in REGLAGES.get("personnages", {}).items()}
+    for nom, fiche in personnages.items():
+        fiche.update({k: v for k, v in connus.get(nom.lower(), {}).items() if v})
+    if REGLAGES:
+        (SORTIE / "personnages.json").write_text(json.dumps(
+            {n: {k: f[k] for k in ("genre", "anglais", "apparence", "voix") if f.get(k)} for n, f in personnages.items()},
+            ensure_ascii=False, indent=2), encoding="utf-8")
+
+
 # ---------- ComfyUI : outils ----------
 def liberer_comfy():
     try:
@@ -420,7 +440,7 @@ def executer(wf, destination, essais=2):
     if not r.ok:
         sys.exit(f"ComfyUI refuse le workflow : {r.text}")
     ident = r.json()["prompt_id"]
-    print("En cours... (suivez l'avancement dans ComfyUI)")
+    print(f"En cours... (suivez l'avancement dans ComfyUI, tâche {ident})")
     while True:
         h = requests.get(f"{COMFY}/history/{ident}", timeout=60).json()
         if ident in h:
@@ -493,15 +513,17 @@ def lire_cases():
 
 
 def choisir(cases, seulement):
-    """« 12 » : ce clip seulement ; « 12- » : de 12 à la fin ; « 12-14 » : de 12 à 14."""
+    """« 12 » : ce clip seulement ; « 12- » : de 12 à la fin ; « 12-14 » : de 12 à 14 ; « 2,5,9- » : plusieurs."""
     if not seulement:
         return cases
-    m = re.fullmatch(r"(\d+)(-(\d*))?", str(seulement))
-    if not m:
-        sys.exit(f"Numéro incompris : {seulement}. Exemples : 12, 12- (jusqu'à la fin), 12-14.")
-    debut = int(m.group(1))
-    fin = int(m.group(3)) if m.group(3) else (float("inf") if m.group(2) else debut)
-    return [c for c in cases if debut <= c["case"] <= fin]
+    gardes = []
+    for bout in str(seulement).split(","):
+        m = re.fullmatch(r"(\d+)(-(\d*))?", bout.strip())
+        if not m:
+            sys.exit(f"Numéro incompris : {seulement}. Exemples : 12, 12- (jusqu'à la fin), 12-14, 2,5,9.")
+        debut = int(m.group(1))
+        gardes.append((debut, int(m.group(3)) if m.group(3) else (float("inf") if m.group(2) else debut)))
+    return [c for c in cases if any(a <= c["case"] <= b for a, b in gardes)]
 
 
 # ---------- étapes ----------
@@ -1047,6 +1069,7 @@ def scenario(fichier=None, nb="auto"):
     print("--- Fiches des personnages et des lieux")
     histoire = sans_notes(histoire)
     fiches = preparer_fiches(url, modele, histoire)
+    reprendre_personnages({p["nom"]: p for p in fiches["personnages"]})
     for p in fiches["personnages"]:
         print(f"     {p['nom']} : {p['apparence']}")
     print("--- Récit")
@@ -1081,7 +1104,10 @@ def scenario(fichier=None, nb="auto"):
 
 
 def lire_docx(chemin):
-    """Texte d'un fichier Word, dans l'ordre (paragraphes et tableaux)."""
+    """Texte d'un fichier Word, dans l'ordre (paragraphes et tableaux), ou d'un fichier .txt déjà structuré."""
+    if chemin.suffix.lower() == ".txt" and chemin.exists():
+        texte = "\n".join(l.strip() for l in chemin.read_text(encoding="utf-8").splitlines() if l.strip())
+        return texte or sys.exit("Le document est vide.")
     try:
         import docx
         from docx.table import Table
@@ -1448,6 +1474,7 @@ def importer(fichier=None):
         print(f"     {len(blocs)} plans, {sum(q == 'Narrator' for d in dits for q, _ in d)} cartouches ou narrations, "
               f"{sum(q != 'Narrator' for d in dits for q, _ in d)} répliques")
         voix = preparer_voix(url, modele, [q for d in dits for q, _ in d], texte_doc)
+        reprendre_personnages({n: v for n, v in voix.items() if n != "Narrator"})
         for nom, v in voix.items():
             print(f"     Voix de {nom} : {v['voix']}")
         for n, ((contexte, bloc), dit) in enumerate(zip(blocs, dits), 1):
