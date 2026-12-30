@@ -7,7 +7,7 @@ Ordre d'utilisation :
   python bd_animee.py scenario histoire.txt 8  impose 8 cases (l'histoire est résumée si elle est trop longue)
   python bd_animee.py importer plan.docx       scénario depuis un fichier Word (vos propres images)
   python bd_animee.py images                   (ou : images 2  pour la case 2)
-  python bd_animee.py videos                   (ou : videos 2)
+  python bd_animee.py videos                   (ou : videos 2 ; videos 12- pour reprendre du clip 12 à la fin)
   python bd_animee.py montage                  assemble sortie/film.mp4
 """
 import base64, copy, json, math, os, random, re, shutil, subprocess, sys, time
@@ -31,6 +31,8 @@ MOTS_CASE = 20          # mots dits dans une case, en moyenne...
 MOTS_MAX = 27           # ... et au maximum
 MOTS_SECONDE = 2.8      # vitesse de parole (mesurée : environ 3,3), avec un peu de marge
 DUREE_MIN, DUREE_MAX = 4, 10    # secondes par clip
+OCCUPATION_MAX = 500    # Mio de carte graphique pris par un autre programme avant de vous prévenir
+RESSEMBLANCE_MIN = 0.3  # plan en plusieurs clips : en dessous, on repart de votre image
 VOIX_NARRATEUR = "deep, warm, lively voice of a West African storyteller, a man in his sixties"
 
 # Style de vos propres images (commande importer)
@@ -135,7 +137,7 @@ RÉALISME
 - Désigne chaque personnage par son nom ou son rôle, jamais seulement par "he" ou "she".
 
 CHAMPS (tous en ANGLAIS, sauf "plan" et "texte")
-- "plan" : l'intitulé du plan, recopié du document.
+- "plan" : l'intitulé du plan, recopié du document. Un "Cartouche" est une réplique du narrateur.
 - "image" : 2 phrases décrivant l'image de départ.
 - "scene" : 2 ou 3 phrases. Lieu, époque, lumière, atmosphère, éléments du décor qui bougent ou restent stables.
 - "characters" : chaque personnage présent, avec son rôle, sa position, son attitude et son expression.
@@ -163,6 +165,57 @@ EXEMPLE du niveau de détail attendu pour "action" (autre histoire, ne pas recop
 he breathes out. From 2 to 4 seconds, his right thumb slides along one knot while his left hand stays still, and
 the edge of his sleeve trembles in the breeze. From 4 to 5 seconds, he blinks once and the corner of his mouth
 lifts slightly. The boat and the horizon stay steady."
+"""
+
+CONSIGNE_PLAN = """Tu es réalisateur de films d'animation. Une image de bande dessinée, déjà dessinée, va être animée pendant
+{D} secondes. Décris cette animation, riche, vivante et réaliste. Tous les champs sont en ANGLAIS.
+
+LIRE LE PLAN (en français)
+- "On voit" : ce que montre l'image. "Prompt positif" : les gestes à animer. Reprends tout.
+- "Cartouche" : le texte du narrateur. Il est dit en voix off, par quelqu'un qu'on ne voit pas. Il sert à comprendre le
+  moment, l'émotion et la coutume : ne le montre jamais comme du texte dans l'image.
+- "Nom : ..." : une parole dite par ce personnage.
+- PASSAGE DIT PENDANT L'ANIMATION : ce qu'on entend. Les gestes et les regards doivent l'accompagner, dans le même ordre.
+  Celui qui parle s'anime et les autres l'écoutent.
+
+FIDÉLITÉ
+- L'image jointe fait foi : c'est le tout début de l'animation. Décris uniquement les personnages, objets et décors qu'on y voit.
+  Si le texte raconte une action déjà faite dans l'image (elle s'est accroupie, ils sont assis), n'anime pas l'action :
+  continue à partir de là.
+- N'ajoute aucun personnage, objet, vêtement ni événement. Personne n'entre, ne sort, ne se lève ou ne change de place
+  si le plan ne le dit pas. Ce qui est tenu (bébé, calebasse) reste dans les mêmes mains.
+- Respecte toutes les interdictions du plan (mains fixes, sans sourire...).
+
+RÉALISME
+- Des gestes lents, petits et possibles en {D} secondes : regard, hochement de tête, respiration, main, sourire, tissu.
+- Décris ce qu'on VOIT : "her brows tighten and her chest rises", pas "she is in pain".
+- Désigne chacun par son nom ou son rôle, jamais seulement par "he" ou "she".
+
+CHAMPS
+- "image" : 2 phrases décrivant l'image de départ.
+- "scene" : 2 ou 3 phrases. Lieu, époque, lumière, atmosphère, éléments du décor qui bougent ou restent stables.
+- "characters" : chaque personnage visible, avec son rôle, sa place dans l'image, son attitude et son expression.
+  Personne : "No characters in this shot."
+- "action" : 4 à 6 phrases avec ce minutage : {MINUTAGE}. Qui bouge, quelle partie du corps, comment,
+  plus un détail vivant du décor (feuillage, poule, poussière, fumée) s'il est dans l'image. Aucune parole citée ici.
+- "contraintes" : ce qui reste immobile ou stable.
+- "camera" : le mouvement demandé par le plan. "Rapprochement" = "Slow push-in", "recul" = "Slow pull-back",
+  sinon "Static camera."
+- "audio" : bruitages demandés, sinon ambiance discrète du lieu montré. Pas de musique si le plan n'en demande pas.
+"""
+
+CONSIGNE_REPERES = """On te montre une image de bande dessinée et sa description en français. On te demande où est UN personnage.
+"repere" : comment le reconnaître dans l'image, en ANGLAIS, en 6 à 15 mots : genre et âge, vêtement et couleur, place dans
+l'image, posture. Regarde bien l'image et sers-toi de la description. N'écris aucun nom propre.
+Exemple : "the young man in the beige shirt, sitting on the left".
+"""
+
+CONSIGNE_VOIX = """Voici un scénario de bande dessinée et la liste de ceux qui parlent. Pour chacun, dans l'ordre de la liste, donne une
+fiche de voix en ANGLAIS, gardée dans tout le film :
+- "anglais" : le nom propre tel quel ("Joseph"), ou le rôle traduit ("The matron", "The elder").
+- "genre" : woman, man, girl ou boy, d'après le scénario.
+- "voix" : sexe, âge, timbre et façon de parler, d'après le scénario, bien différents d'une personne à l'autre
+  (ex. "calm, deep voice of a man in his thirties", "high, bright voice of a little girl").
 """
 
 STYLE_VIDEO = ("hand-drawn 2D animation in the exact style of the reference image, {STYLE}. "
@@ -211,6 +264,31 @@ def liberer_comfy():
         time.sleep(3)   # ComfyUI rend la mémoire de la carte avec un léger retard
     except requests.RequestException:
         pass
+
+
+def occupants_carte():
+    """Programmes, autres que ComfyUI, qui occupent la mémoire de la carte graphique : [(Mio, pid, commande)]."""
+    try:
+        r = subprocess.run(["nvidia-smi", "--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits"],
+                           capture_output=True, text=True, timeout=20).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    trouves = []
+    for ligne in r.splitlines():
+        try:
+            pid, mo = (int(x) for x in ligne.split(","))
+            commande = Path(f"/proc/{pid}/cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace").strip()
+        except (ValueError, OSError):
+            continue
+        if mo >= OCCUPATION_MAX and "main.py" not in commande and "ComfyUI" not in commande:
+            trouves.append((mo, pid, commande))
+    return sorted(trouves, reverse=True)
+
+
+def signaler_occupants():
+    for mo, pid, commande in occupants_carte():
+        print(f"     Attention : un autre programme occupe {mo} Mio de la carte graphique, fermez-le : "
+              f"{commande[:80]} (pid {pid})")
 
 
 def charger_workflow(chemin):
@@ -326,7 +404,14 @@ def taille_video():
     return None
 
 
-def executer(wf, destination):
+def erreur_comfy(statut):
+    for nom, detail in statut.get("messages", []):
+        if nom == "execution_error":
+            return str(detail.get("exception_message", "")).strip()
+    return ""
+
+
+def executer(wf, destination, essais=2):
     for n in wf.values():
         for cle in ("seed", "noise_seed"):
             if isinstance(n["inputs"].get(cle), int):
@@ -342,7 +427,17 @@ def executer(wf, destination):
             break
         time.sleep(3)
     if h[ident].get("status", {}).get("status_str") == "error":
-        sys.exit("Erreur dans ComfyUI : regardez son terminal.")
+        erreur = erreur_comfy(h[ident]["status"])
+        if not re.search(r"(?i)vram|out of memory|oom|allocation", erreur):
+            sys.exit(f"Erreur dans ComfyUI : {erreur or 'regardez son terminal.'}")
+        print(f"Mémoire de la carte graphique insuffisante ({erreur}).")
+        signaler_occupants()
+        if essais <= 1:
+            sys.exit("Fermez les programmes qui utilisent la carte graphique (lecteur vidéo, LM Studio, jeux), puis "
+                     "reprenez à ce clip, par exemple : python bd_animee.py videos 12-")
+        print("On vide la mémoire de ComfyUI et on réessaie.")
+        liberer_comfy()
+        return executer(wf, destination, essais - 1)
     for sorties in h[ident]["outputs"].values():
         for liste in sorties.values():
             for f in liste if isinstance(liste, list) else []:
@@ -398,7 +493,15 @@ def lire_cases():
 
 
 def choisir(cases, seulement):
-    return [c for c in cases if not seulement or c["case"] == int(seulement)]
+    """« 12 » : ce clip seulement ; « 12- » : de 12 à la fin ; « 12-14 » : de 12 à 14."""
+    if not seulement:
+        return cases
+    m = re.fullmatch(r"(\d+)(-(\d*))?", str(seulement))
+    if not m:
+        sys.exit(f"Numéro incompris : {seulement}. Exemples : 12, 12- (jusqu'à la fin), 12-14.")
+    debut = int(m.group(1))
+    fin = int(m.group(3)) if m.group(3) else (float("inf") if m.group(2) else debut)
+    return [c for c in cases if debut <= c["case"] <= fin]
 
 
 # ---------- étapes ----------
@@ -495,9 +598,10 @@ def liste(element, mini, maxi):
     return {"type": "array", "minItems": mini, "maxItems": maxi, "items": element}
 
 
-def demander_json(url, modele, consigne, demande, schema, controle):
+def demander_json(url, modele, consigne, demande, schema, controle, image=None):
     """Interroge le modèle ; redemande en citant les défauts trouvés par controle. Garde le meilleur essai."""
-    base = [{"role": "system", "content": consigne}, {"role": "user", "content": demande}]
+    contenu = [{"type": "text", "text": demande}, {"type": "image_url", "image_url": {"url": image}}] if image else demande
+    base = [{"role": "system", "content": consigne}, {"role": "user", "content": contenu}]
     messages, meilleur, moins = base, None, None
     for essai in range(3):
         r = requests.post(f"{url}/chat/completions", timeout=1800, json={
@@ -506,6 +610,7 @@ def demander_json(url, modele, consigne, demande, schema, controle):
                 "name": "bd", "strict": True, "schema": schema}}})
         if not r.ok:
             print("     LM Studio refuse la requête, nouvel essai :", r.text[:200])
+            base[1]["content"] = demande    # modèle sans vision : on continue sans l'image
             continue
         reponse = r.json()["choices"][0]["message"]["content"]
         try:
@@ -771,9 +876,18 @@ def lignes_dites(groupe):
     return lignes
 
 
+def duree_parole(mots, voix):
+    """Secondes nécessaires pour dire ce nombre de mots, avec une pause à chaque changement de voix."""
+    return max(DUREE_MIN, min(DUREE_MAX, math.ceil(mots / MOTS_SECONDE + 0.7 + 0.4 * (voix - 1))))
+
+
 def duree_case(groupe):
-    mots = sum(len(p["texte"].split()) for p in groupe)
-    return max(DUREE_MIN, min(DUREE_MAX, math.ceil(mots / MOTS_SECONDE + 0.7 + 0.4 * (len(lignes_dites(groupe)) - 1))))
+    return duree_parole(sum(len(p["texte"].split()) for p in groupe), len(lignes_dites(groupe)))
+
+
+def minutage(duree):
+    a, b = round(duree / 3), round(duree * 2 / 3)
+    return f'"From 0 to {a} seconds, ... From {a} to {b} seconds, ... From {b} to {duree} seconds, ..."'
 
 
 def noms_cites(texte, noms):
@@ -861,9 +975,7 @@ def mettre_en_scene(url, modele, fiches, groupe, scene, avant="", apres="", prec
     if paroles:
         demande += "PAROLES\n" + "\n".join(f"{i}. {x}" for i, x in enumerate(paroles, 1)) + "\n\n"
     demande += "(Rappel : tous les champs en anglais.)"
-    a, b = round(duree / 3), round(duree * 2 / 3)
-    consigne = CONSIGNE_CASE.replace("{D}", str(duree)).replace(
-        "{MINUTAGE}", f'"From 0 to {a} seconds, ... From {a} to {b} seconds, ... From {b} to {duree} seconds, ..."')
+    consigne = CONSIGNE_CASE.replace("{D}", str(duree)).replace("{MINUTAGE}", minutage(duree))
     c = demander_json(url, modele, consigne, demande, schema, controle)
     voix_de, repliques = iter(c["locuteurs"]), []
     for x, cite in lignes:
@@ -1002,22 +1114,71 @@ def lire_docx(chemin):
     return texte
 
 
+PLAN = re.compile(r"(?i)^\s*(?:plan|shot|case)\s*n?°?\s*0*(\d+)\b")
+PLANCHE = re.compile(r"(?i)^\s*(?:planche|page)\s*n?°?\s*\d+\b")
+
+
 def decouper_plans(texte):
-    """Un bloc de texte par plan (« Plan 1 », « Shot 2 »...), sinon le document entier."""
-    debuts = list(re.finditer(r"(?im)^\s*(?:plan|shot)\s*n?°?\s*0*(\d+)\b", texte))
-    numeros = [m.group(1) for m in debuts]
-    if not debuts or len(set(numeros)) != len(numeros):
-        return [texte], False
-    fins = [m.start() for m in debuts[1:]] + [len(texte)]
-    return [texte[m.start():f].strip() for m, f in zip(debuts, fins)], True
+    """[(contexte, bloc)] : un bloc par plan, avec l'introduction de sa planche. Sinon le document entier."""
+    contexte, blocs, dans_plan, numeros = [], [], False, []
+    for ligne in texte.splitlines():
+        if PLANCHE.match(ligne):
+            contexte, dans_plan, numeros = [ligne], False, []
+        elif m := PLAN.match(ligne):
+            if m.group(1) in numeros:       # le même numéro deux fois dans une planche : découpage peu sûr
+                return [("", texte)], False
+            numeros.append(m.group(1))
+            blocs.append(("\n".join(contexte), [ligne]))
+            dans_plan = True
+        elif dans_plan:
+            blocs[-1][1].append(ligne)
+        else:
+            contexte.append(ligne)
+    if not blocs:
+        return [("", texte)], False
+    return [(c, "\n".join(b).strip()) for c, b in blocs], True
 
 
 def repliques_document(source):
-    """Répliques « Nom : texte » écrites sous un titre Dialogues / Voix off."""
-    partie = re.split(r"(?im)^\s*(?:dialogues?|voix off|répliques?)\b.*$", source, maxsplit=1)
-    trouvees = re.findall(r"(?m)^([^:\n]{1,40}?)\s*:\s*(.+)$", partie[1] if len(partie) > 1 else "")
-    return [(nom, texte) for nom, texte in trouvees
-            if not re.match(r"(?i)bruit|audio|son\b|ambiance|musique|note", nom)]
+    """Tout ce qui est dit dans un plan, dans l'ordre : [(nom, texte)]. Les cartouches vont au narrateur.
+    Deux structures : une rubrique « Dialogues / voix off », ou des lignes « Cartouche : » et « Nom : » sous « On voit : »."""
+    partie = re.split(r"(?im)^\s*(?:dialogues?|voix off|répliques?)\b(?!\s*:\s*\S).*$", source, maxsplit=1)
+    if len(partie) > 1:
+        texte = partie[1]
+    elif re.search(r"(?im)^\s*prompt\b", source):
+        return []
+    else:
+        texte = "\n".join(source.splitlines()[1:])      # sans le titre du plan
+    dites = []
+    for nom, dit in re.findall(r"(?m)^\s*[-•–]?\s*([^:\n«».!?]{1,40}?)\s*:\s*(.+)$", texte):
+        if re.match(r"(?i)(?:cartouches?|narrat\w*|récitatifs?|voix[ -]off)\b", nom):
+            dites.append(("Narrator", dit.strip()))
+        elif not re.match(r"(?i)(?:on voit|images?|décors?|lieu|bruit\w*|audio|sons?|ambiance|musique|notes?|caméra|cadrage|action|"
+                          r"style|lumière|durée|prompt|personnages?|description)\b", nom):
+            dites.append((re.sub(r"\s*\(.*?\)", "", nom).strip(), dit.strip()))
+    return dites
+
+
+def clips_du_plan(repliques):
+    """Répartit les répliques d'un plan en clips assez courts : [[{texte, qui}]]. Aucun mot n'est perdu."""
+    phrases = []
+    for k, (qui, dit) in enumerate(repliques):
+        for ph in re.findall(r"[^.!?…]+[.!?…]*[ »”\"]*", dit):
+            phrases += [{"texte": m, "qui": qui, "scene": 0, "para": k}
+                        for m in couper_phrase(ph.strip()) if re.search(r"\w", m)]
+    return grouper(phrases, None, len(phrases)) if phrases else [[]]
+
+
+def tours_de_parole(clip):
+    """[(qui, langue, texte)] ; les phrases en mooré (õ, ẽ, ɛ...) sont annoncées comme telles."""
+    tours = []
+    for p in clip:
+        langue = "Mooré" if re.search(r"[õẽĩũãɛɩʋɔ]", p["texte"].lower()) else "French"
+        if tours and tours[-1][:2] == (p["qui"], langue):
+            tours[-1] = (p["qui"], langue, f"{tours[-1][2]} {p['texte']}")
+        else:
+            tours.append((p["qui"], langue, p["texte"]))
+    return tours
 
 
 def schema_import(nb_repliques=0):
@@ -1079,17 +1240,11 @@ def assembler_plan(c):
                                   for r in c.get("repliques") or [])}
 
 
-def demander_plans(url, modele, bloc, un_seul, image=None):
-    """Fait rédiger un bloc par le modèle ; redemande en citant les défauts. Garde le meilleur essai."""
-    demande = bloc + "\n\n(Rappel : tous les champs en anglais, sauf « plan » et « texte ».)"
-    contenu = demande
-    if image:
-        genre = image.suffix.lower().lstrip(".").replace("jpg", "jpeg")
-        donnees = base64.b64encode(image.read_bytes()).decode()
-        contenu = [{"type": "text", "text": demande},
-                   {"type": "image_url", "image_url": {"url": f"data:image/{genre};base64,{donnees}"}}]
-    messages = [{"role": "system", "content": CONSIGNE_IMPORT}, {"role": "user", "content": contenu}]
-    schema = schema_import(len(repliques_document(bloc)) if un_seul else 0)
+def demander_plans(url, modele, bloc):
+    """Document sans titres de plan : le modèle le découpe lui-même. Garde le meilleur essai."""
+    messages = [{"role": "system", "content": CONSIGNE_IMPORT},
+                {"role": "user", "content": bloc + "\n\n(Rappel : tous les champs en anglais, sauf « plan » et « texte ».)"}]
+    schema = schema_import()
     meilleur, moins = None, None
     for essai in range(3):
         r = requests.post(f"{url}/chat/completions", timeout=1800, json={
@@ -1098,13 +1253,10 @@ def demander_plans(url, modele, bloc, un_seul, image=None):
                 "name": "plans", "strict": True, "schema": schema}}})
         if not r.ok:
             print("     LM Studio refuse la requête, nouvel essai :", r.text[:200])
-            messages[1]["content"] = demande   # modèle sans vision : on continue sans l'image
             continue
         reponse = r.json()["choices"][0]["message"]["content"]
         try:
             cases = extraire_cases(reponse)
-            if un_seul:
-                cases = cases[:1]
             defauts = [d for c in cases for d in defauts_plan(c, bloc)]
             plans = [assembler_plan(c) for c in cases]
         except (ValueError, KeyError, TypeError, AttributeError):
@@ -1127,6 +1279,158 @@ def demander_plans(url, modele, bloc, un_seul, image=None):
     return meilleur
 
 
+def image_reduite(image):
+    """Image allégée pour le modèle (les originaux font plusieurs Mo), au format data:."""
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(image), "-vf", "scale='min(1024,iw)':-2", "-frames:v", "1",
+                        "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "3", "-"], capture_output=True)
+    genre, donnees = ("jpeg", r.stdout) if r.stdout else (image.suffix.lower().lstrip(".").replace("jpg", "jpeg"), image.read_bytes())
+    return f"data:image/{genre};base64,{base64.b64encode(donnees).decode()}"
+
+
+def preparer_voix(url, modele, noms, texte_doc):
+    """Une voix fixe par personnage, la même dans tous les plans."""
+    voix = {"Narrator": {"anglais": "Narrator", "voix": VOIX_NARRATEUR}}
+    noms = [n for n in dict.fromkeys(noms) if n != "Narrator"]
+    if noms:
+        t = {"type": "string", "minLength": 3}
+
+        def controle(r):
+            return [f"la fiche de {n} est en français : écris-la en anglais" for n, v in zip(noms, r["fiches"])
+                    if en_francais(v["voix"], [n]) or re.match(r"(?i)(?:l['’]|le |la |les |une? )", v["anglais"])]
+        r = demander_json(url, modele, CONSIGNE_VOIX, f"{texte_doc[:12000]}\n\nCEUX QUI PARLENT\n"
+                          + "\n".join(f"{i}. {n}" for i, n in enumerate(noms, 1)),
+                          objet(fiches=liste(objet(anglais=t, genre={"type": "string", "enum": ["woman", "man", "girl", "boy"]}, voix={"type": "string", "minLength": 15}), len(noms), len(noms))),
+                          controle)
+        voix.update(zip(noms, r["fiches"]))
+    return voix
+
+
+def reperer(url, modele, bloc, noms, voix, image):
+    """{nom: comment le reconnaître dans l'image}, pour que la bonne personne remue les lèvres."""
+    if not noms or not image:
+        return {}
+    tous = {m.lower() for n, v in voix.items() if n != "Narrator" for m in (n, v["anglais"])}
+
+    def nomme(x):
+        return any(re.search(rf"(?i)\b{re.escape(m)}\b", x) for m in tous)
+
+    def bon_genre(n, x):
+        """Le premier genre cité doit être le sien : « the man... » ne peut pas être Marguerite."""
+        g = re.search(r"(?i)\b(woman|lady|girl|man|elder|boy)\b", x)
+        g = {"lady": "woman", "elder": "man"}.get(g.group(1).lower(), g.group(1).lower()) if g else ""
+        return g == voix[n]["genre"]
+
+    reperes = {}
+    for n in noms:      # un par un : avec une liste, le modèle échange les personnages
+        def controle(r):
+            x, d = r["repere"], []
+            if not bon_genre(n, x):
+                d.append(f"« {x} » n'est pas {n} : cherche dans l'image « {voix[n]['genre']} »")
+            if nomme(" ".join(x.split()[:5])):
+                d.append(f"« {x} » contient un nom : décris seulement ce qu'on voit")
+            if en_francais(x):
+                d.append(f"« {x} » est en français : écris-le en anglais")
+            if x.lower() in (y.lower() for y in reperes.values()):
+                d.append(f"« {x} » est déjà quelqu'un d'autre")
+            return d
+        r = demander_json(url, modele, CONSIGNE_REPERES, f"{bloc}\n\nDans l'image, où est {n} ({voix[n]['genre']}) ?",
+                          objet(repere={"type": "string", "minLength": 15}), controle, image_reduite(image))
+        x = r["repere"].strip().rstrip(".")
+        if bon_genre(n, x) and not nomme(" ".join(x.split()[:5])):     # sinon, mieux vaut le nom seul
+            for m in sorted(tous, key=len, reverse=True):
+                x = re.sub(rf"(?i)\b{re.escape(m)}\b", "another person", x)
+            reperes[n] = x
+    return reperes
+
+
+def animer_plan(url, modele, contexte, bloc, clip, voix, reperes, image, partie, nb_parties, avant):
+    """Un clip d'un plan importé : le modèle décrit l'animation, le code ajoute le style et le texte exact."""
+    tours = tours_de_parole(clip)
+    duree = duree_parole(sum(len(p["texte"].split()) for p in clip), max(1, len(tours))) if clip else 5
+    parlent = [q for q in dict.fromkeys(q for q, _, _ in tours) if q != "Narrator"]
+    noms = [*voix, *(v["anglais"] for v in voix.values())]
+    t = {"type": "string", "minLength": 12}
+    vu = " ".join(l for l in bloc.splitlines() if re.match(r"(?i)\s*on voit", l))
+    presents = [n for n in dict.fromkeys(noms_cites(vu, [n for n in voix if n != "Narrator"]))]
+    champs = ("image", "scene", "characters", "action", "contraintes", "camera", "audio")
+    schema = objet(**{k: t for k in champs})
+    camera_libre = re.search(r"(?i)caméra|rapprochement|zoom|recul de|panoramique|travelling", bloc)
+
+    def controle(c):
+        d = [f"« {k} » est en français : écris-le en anglais" for k in champs if k != "audio" and en_francais(c[k], noms)]
+        d += [f"{n} est dans l'image mais manque dans « characters »" for n in presents
+              if not re.search(rf"(?i)\b{re.escape(voix[n]['anglais'].split()[-1])}\b", c["characters"])]
+        if not parlent and re.search(r"(?i)\b(?:speaks?|speaking|says|saying|talks?|talking)\b", c["action"]):
+            d.append("« action » fait parler quelqu'un, alors qu'on n'entend que le narrateur : bouches fermées, gestes et regards")
+        if not camera_libre and re.search(r"(?i)camera[^.]*\b(?:pull|pan|zoom|mov|push|tilt|shift)(?!\w*ment)", c["action"]) \
+                and not re.search(r"(?i)camera[^.]*(?:not|without|no )", c["action"]):
+            d.append("« action » déplace la caméra : elle est fixe")
+        # l'image montre des gens assis : un cartouche au passé ne doit pas les faire se lever
+        if re.search(r"(?i)\bassis|accroupi|genou", vu) and re.search(
+                r"(?i)\b(?:stands? up|gets? up|approach(?:es|ing)?|gets? closer|rises? (?:from|to|slowly)|(?:slowly|gently) rises?|walks?|walking|crosses|enters?|leaves the)\b", c["action"]):
+            d.append("« action » fait marcher ou se lever quelqu'un : dans l'image l'action est déjà faite, chacun reste à sa place")
+        if len(c["action"].split()) < 40 or len(re.findall(r"\d to \d", c["action"])) < 2:
+            d.append("« action » est trop courte ou sans minutage (From 0 to 2 seconds, ...)")
+        if avant and proches(c["action"], avant) > 0.8:
+            d.append("« action » répète l'animation précédente : fais avancer les gestes avec le PASSAGE")
+        if re.search(r"(?i)rapprochement|zoom avant", bloc) and not re.search(r"(?i)push|zoom.{0,6}in|closer", c["camera"]):
+            d.append('« camera » doit être un rapprochement : "Slow push-in ..."')
+        if re.search(r"(?i)recul de|zoom arrière", bloc) and not re.search(r"(?i)pull|zoom.{0,6}out|back", c["camera"]):
+            d.append('« camera » doit être un recul : "Slow pull-back ..."')
+        return d
+    demande = (f"CONTEXTE\n{contexte}\n\n" if contexte else "") + f"PLAN COMPLET\n{bloc}\n\n"
+    if avant:
+        demande += (f"Ce plan est animé en {nb_parties} morceaux qui s'enchaînent. Voici le morceau {partie}. "
+                    "Les personnages sont toujours à la même place. Montre de nouveaux gestes, "
+                    "ceux qui vont avec le PASSAGE, pas ceux du début du plan.\n\n")
+    demande += "PASSAGE DIT PENDANT L'ANIMATION\n" + ("\n".join(
+        f"{'Voix off du narrateur' if q == 'Narrator' else q} : {x}" for q, _, x in tours) or "(personne ne parle)")
+    if reperes:
+        demande += "\n\nPERSONNAGES DANS L'IMAGE\n" + "\n".join(f"- {voix[q]['anglais']} : {x}" for q, x in reperes.items())
+    demande += f"\n\nQUI PARLE À L'IMAGE : {', '.join(voix[q]['anglais'] for q in parlent) or 'personne, toutes les bouches sont fermées'}\n(Rappel : tous les champs en anglais.)"
+    consigne = CONSIGNE_PLAN.replace("{D}", str(duree)).replace("{MINUTAGE}", minutage(duree))
+    c = demander_json(url, modele, consigne, demande, schema, controle, image_reduite(image) if image else None)
+    if re.search(r"(?i)\bassis|accroupi|genou", vu):
+        c["contraintes"] += (" Everyone stays in place for the whole shot: seated people remain seated, kneeling or crouching "
+                             "people remain kneeling or crouching.")
+    if not camera_libre:
+        c["camera"] = "Static camera. The framing stays exactly the same as in the reference image."
+        c["action"] = re.sub(r"(?i)\bthe camera\b[^.,;]*?\b(?:pull|pan|zoom|mov|push|tilt|shift|follow)[^.,;]*", "the framing stays still", c["action"])
+    if not parlent:                     # seul le narrateur parle : personne ne remue les lèvres
+        for mot, calme in ((r"speaks?|talks?|says", "looks on quietly"), (r"speaking|talking|saying", "looking on quietly")):
+            c["action"] = re.sub(rf"(?i)\b(?:{mot})\b", calme, c["action"])
+    for k in ("action", "audio"):       # une parole citée ici serait dite en anglais dans la vidéo
+        c[k] = re.sub(r"""[:,]?\s['"“‘][A-Z][^"”]{3,}?[.!?…,]['"”’]""", "", c[k])
+    # le modèle y recopie souvent les paroles : elles seraient dites deux fois
+    bruits = [x for x in re.findall(r"[^.]+\.?", c["audio"])
+              if not re.search(r"(?i)voice|narrat|dialogue|spoken|speak|speech|words|\bsay|audio|sound effects|implied", x) and not en_francais(x)
+              and (re.search(r"(?i)musique", bloc) or not re.search(r"(?i)music", x))]
+    c["audio"] = "".join(bruits).strip() or "Quiet natural ambience of the place shown in the image."
+    if re.match(r"(?i)no characters", c["characters"]) and re.search(r"(?i)\b(?:people|villagers|women|men|children)\b", c["action"]):
+        c["characters"] = "Only the small background figures already visible in the reference image."
+    for n in presents:      # un personnage oublié serait « cherché » hors champ par la vidéo
+        if reperes.get(n) and not re.search(rf"(?i)\b{re.escape(voix[n]['anglais'].split()[-1])}\b", c["characters"]):
+            c["characters"] += f"\n{voix[n]['anglais']}: {reperes[n]}."
+    if not camera_libre:
+        c["characters"] += ("\nOnly the people already visible in the reference image are present, all of them stay in view, "
+                            "and nobody else appears.")
+    dites = []
+    for q, langue, x in tours:
+        v = voix[q]
+        debut = (f"Voice-over, off-screen narrator ({v['voix']})" if q == "Narrator" else
+                 f"{v['anglais']}{', ' + reperes[q] if reperes.get(q) else ''} ({v['voix'].strip().rstrip('.')})")
+        dites.append(f'{debut} says in {langue}: "{x}"')
+    if tours and not parlent:
+        dites.append("Nobody on screen speaks: every character keeps the mouth closed.")
+    sections = [("Style", STYLE_VIDEO.replace("{STYLE}", STYLE)), ("Scene", c["scene"]), ("Characters", c["characters"]),
+                ("Action", f"{c['action'].strip()} {c['contraintes'].strip()}"), ("Camera", c["camera"]),
+                ("Dialogue", "\n".join(dites) or "No dialogue."), ("Audio", c["audio"])]
+    return {"plan": bloc.splitlines()[0].strip() + (f" ({partie}/{nb_parties})" if nb_parties > 1 else ""),
+            "duree": duree, "image": c["image"],
+            "video": "\n\n".join(f"{nom}: {contenu.strip()}" for nom, contenu in sections),
+            "dialogue": "\n".join(f"{'Narrateur' if q == 'Narrator' else q} : {x}" for q, _, x in tours)}, c["action"]
+
+
 def importer(fichier=None):
     """Scénario depuis un fichier Word : vos images sont fournies, rien n'est généré."""
     if not fichier:
@@ -1139,30 +1443,42 @@ def importer(fichier=None):
     print(f"Modèle utilisé : {modele} ; document : {fichier} ({len(texte_doc)} caractères)")
     blocs, un_seul = decouper_plans(texte_doc)
     cases = []
-    for i, bloc in enumerate(blocs, 1):
-        print(f"--- {bloc.splitlines()[0][:70] if un_seul else 'Document entier'} ({i}/{len(blocs)})")
-        image = trouver_image_case(i, True) if un_seul else None
-        print(f"     (image montrée au modèle : {image})" if image else "     (sans image : texte seul)")
-        plans = demander_plans(url, modele, bloc, un_seul, image)
-        if not plans:
+    if un_seul:
+        dits = [repliques_document(bloc) for _, bloc in blocs]
+        print(f"     {len(blocs)} plans, {sum(q == 'Narrator' for d in dits for q, _ in d)} cartouches ou narrations, "
+              f"{sum(q != 'Narrator' for d in dits for q, _ in d)} répliques")
+        voix = preparer_voix(url, modele, [q for d in dits for q, _ in d], texte_doc)
+        for nom, v in voix.items():
+            print(f"     Voix de {nom} : {v['voix']}")
+        for n, ((contexte, bloc), dit) in enumerate(zip(blocs, dits), 1):
+            image, clips, avant = trouver_image_case(n, True), clips_du_plan(dit), ""
+            print(f"--- {bloc.splitlines()[0][:70]} ({n}/{len(blocs)}) : {len(clips)} clip(s)"
+                  + (f", image {image}" if image else ", sans image : texte seul"))
+            vu = " ".join(l for l in bloc.splitlines() if re.match(r"(?i)\s*on voit", l))
+            connus = [q for q in voix if q != "Narrator"]
+            reperes = reperer(url, modele, bloc, [q for q in dict.fromkeys([q for q, _ in dit] + noms_cites(vu, connus))
+                                                  if q != "Narrator"], voix, image)
+            for q, x in reperes.items():
+                print(f"     {q} : {x}")
+            for k, clip in enumerate(clips, 1):
+                case, avant = animer_plan(url, modele, contexte, bloc, clip, voix, reperes, image, k, len(clips), avant)
+                cases.append({**case, "plan_image": n, "suite": k > 1})
+    else:
+        print("--- Document entier (aucun titre « Plan 1 », « Plan 2 »... reconnu)")
+        cases = demander_plans(url, modele, texte_doc)
+        if not cases:
             sys.exit("Le modèle n'a pas produit de JSON valide. Réessayez, ou prenez un modèle plus grand.")
-        if un_seul:
-            plans[0]["plan"] = bloc.splitlines()[0]   # intitulé exact du document
-        cases += plans
     for i, c in enumerate(cases, 1):
         c["case"] = i
         c["image_fournie"] = True
         c.setdefault("plan", f"Plan {i}")
-    annonces = set(re.findall(r"(?i)\b(?:plan|shot)\s*n?°?\s*0*(\d+)", texte_doc))
-    if annonces and len(annonces) != len(cases):
-        print(f"Attention : le document cite {len(annonces)} plan(s), le modèle en a produit "
-              f"{len(cases)}. Vérifiez sortie/scenario.json.")
     enregistrer_scenario(cases)
-    print(f"\n{len(cases)} plans, soit environ {len(cases) * 5} secondes de film.")
+    print(f"\n{len(cases)} clips, soit environ {sum(c.get('duree', 5) for c in cases)} secondes de film.")
     print("Images à fournir (dossier plans/) :")
     for c in cases:
-        n = c["case"]
-        print(f"  {c['plan']:<12} -> plans/plan_{n:02d}.png")
+        n = c.get("plan_image", c["case"])
+        if not c.get("suite"):
+            print(f"  {re.sub(r' [(]1/[0-9]+[)]$', '', c['plan'])} -> {trouver_image_case(n, True) or f'plans/plan_{n:02d}.png (absente)'}")
     print("Relisez sortie/scenario.json, ajoutez vos images, puis : python bd_animee.py videos")
     liberer_lmstudio()
 
@@ -1187,14 +1503,41 @@ def images(seulement=None):
         executer(wf, SORTIE / f"case_{c['case']:02d}")
 
 
+def ressemblance(a, b):
+    """Ressemblance de deux images (1 = identiques), au format de la vidéo."""
+    l, h = taille_video() or (1024, 576)
+    f = f"scale={l}:{h}:force_original_aspect_ratio=increase,crop={l}:{h},scale=128:72,format=gray"
+    r = subprocess.run(["ffmpeg", "-i", str(a), "-i", str(b), "-filter_complex", f"[0]{f}[x];[1]{f}[y];[x][y]ssim",
+                        "-f", "null", "-"], capture_output=True, text=True).stderr
+    m = re.search(r"All:([\d.]+)", r)
+    return float(m.group(1)) if m else 0
+
+
+def image_suivante(n, originale):
+    """Départ du clip n quand un plan est animé en plusieurs clips : la dernière image du clip d'avant, pour un
+    enchaînement sans coupure, ou votre image si ce clip s'en est trop éloigné (l'erreur se propagerait)."""
+    clip, image = SORTIE / f"clip_{n - 1:02d}.mp4", SORTIE / f"suite_{n:02d}.png"
+    if not clip.exists() or not originale:
+        return originale
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-sseof", "-0.5", "-i", str(clip), "-update", "1", str(image)], check=True)
+    if ressemblance(originale, image) < RESSEMBLANCE_MIN:
+        print("     (le clip précédent s'est éloigné de votre dessin : on repart de votre image)")
+        return originale
+    return image
+
+
 def videos(seulement=None):
     liberer_comfy()
+    signaler_occupants()
     for c in choisir(lire_cases(), seulement):
-        image = trouver_image_case(c["case"], c.get("image_fournie", False))
+        numero = c.get("plan_image", c["case"])
+        image = trouver_image_case(numero, c.get("image_fournie", False))
+        if c.get("suite"):
+            image = image_suivante(c["case"], image)
         if not image:
             if c.get("image_fournie"):
-                sys.exit(f"Image du plan {c['case']} absente : placez-la dans plans/ "
-                         f"(plan_{c['case']:02d}.png).")
+                sys.exit(f"Image du plan {numero} absente : placez-la dans plans/ "
+                         f"(plan_{numero:02d}.png).")
             sys.exit(f"Image de la case {c['case']} absente : lancez d'abord « images ».")
         print(f"--- Vidéo, case {c['case']} (image : {image})")
         tv, ti = taille_video(), taille_image(image)
