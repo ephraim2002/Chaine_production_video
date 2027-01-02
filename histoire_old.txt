@@ -1,33 +1,47 @@
-SÉRIE DOCUMENTAIRE : THOMAS SANKARA
-Fichier de travail pour bd_animee.py — mode auto
+Le Wi-Fi du voisin
 
-NOTE HISTORIQUE ET ÉDITORIALE
-Ce découpage adapte les éléments présents dans l'extrait fourni de Biographie de Thomas Sankara, de Bruno Jaffré (édition revue et augmentée, 2007). L'extrait couvre surtout les origines, l'enfance, la scolarité primaire et le début du parcours au lycée. Il ne raconte pas toute la vie de Sankara. Ne pas inventer les épisodes historiques absents. Les dialogues ajoutés pour la BD doivent être considérés comme des dialogues de reconstitution, et non comme des citations authentiques, sauf indication explicite.
+Personnages : Boukary, étudiant très malin (selon lui), Tonton Issa, son voisin calme, et Biquette, une chèvre qui mange tout.
 
-CONSIGNES GÉNÉRALES POUR LA COHÉRENCE VISUELLE
-- Personnage principal : Thomas Isidore Noël Sankara.
-- Faire évoluer son âge et son apparence progressivement d'une saison à l'autre.
-- Enfant : garçon africain à la silhouette plutôt fine, regard vif et attentif. Ne pas lui donner prématurément l'apparence de l'adulte célèbre.
-- Les décors doivent respecter l'époque : Haute-Volta des années 1950 et 1960, Yako, Gaoua, puis Bobo-Dioulasso.
-- Garder une continuité des personnages secondaires : parents, frères et sœurs, camarades, instituteurs et religieux.
-- Vêtements, bâtiments, objets et véhicules adaptés à la période.
-- Ton biographique, humain et nuancé. Ne pas transformer les scènes en légendes ni attribuer au jeune Thomas des pensées ou des paroles non documentées.
+Case 1
+Boukary, assis contre le mur, brandit son téléphone.
+Boukary : « Le Wi-Fi de Tonton Issa arrive jusqu'ici ! Et le mot de passe, c'est 12345678. Je suis un génie de l'informatique ! »
 
-============================================================
-SAISON 1 — NAISSANCE ET RACINES FAMILIALES
-============================================================
+Case 2
+Il télécharge 14 films d'un coup, lunettes de soleil sur le nez.
+Boukary : « Pourquoi payer quand on a un cerveau ? »
+Biquette : « Bêêê. » (Elle regarde son cahier d'examen.)
 
-Résumé :
-Dans la Haute-Volta de l'époque coloniale, Thomas Isidore Noël Sankara naît le 21 décembre 1949 à Yako. Le récit présente son foyer et les origines peul-mossi de la famille Sankara, appelées Silmi-moose. Cette histoire familiale s'inscrit dans les rencontres anciennes entre communautés peules et mossies, leurs échanges, leurs alliances et leur vie sur des territoires partagés.
+Case 3
+Tonton Issa, inquiet, devant sa porte.
+Tonton Issa : « Ma connexion est morte. Je devais envoyer un dossier pour l'inscription de ma fille avant midi… »
+Boukary (sans lever les yeux) : « Ah, les réseaux d'aujourd'hui, Tonton ! »
 
-Épisode 1 — Un enfant naît à Yako
-Le 21 décembre 1949, à Yako, un enfant vient au monde dans la famille Sankara. Il reçoit le nom de Thomas Isidore Noël Sankara. La Haute-Volta est alors sous administration coloniale. Introduire le spectateur dans la ville, la maison familiale et la vie quotidienne de l'époque.
+Case 4
+Boukary reçoit un message et devient tout pâle.
+Téléphone : « Devoir à rendre en ligne : aujourd'hui, 12 h. »
+Boukary : « Pas de souci, il est dans mon cahier, je le photographie et… »
 
-Épisode 2 — Les racines de la famille Sankara
-Présenter les origines peul-mossi de la famille. Le récit explique que les communautés peules et mossies ont partagé des territoires, noué des alliances et entretenu des relations au fil de l'histoire. Éviter les clichés et les représentations simplistes.
+Case 5
+Biquette mâche paisiblement la dernière page.
+Boukary : « NOOON ! »
+Biquette : « Bêê. » (Traduction : excellent devoir.)
 
-Épisode 3 — Le foyer et les premières années
-Présenter les parents de Thomas, Joseph Sankara et sa mère, ainsi que la vie familiale. Le métier de gendarme exercé par son père entraîne des changements d'affectation et de résidence. La famille constitue le premier cadre d'éducation du jeune Thomas.
+Case 6
+Il recommence à toute vitesse, mais les 14 films ont saturé la connexion.
+Écran : « Envoi : 2 %… Temps restant : 3 jours. »
 
-Fin de saison :
-Thomas a désormais un nom, une famille et une histoire. Son caractère va se construire au contact de ses proches, de l'école et de la société qui l'entoure.
+Case 7
+Boukary, tout penaud, devant Tonton Issa.
+Boukary : « Tonton… le réseau d'aujourd'hui, c'était moi. »
+Il arrête les téléchargements. Les deux dossiers partent à 11 h 59.
+
+Case 8
+Tonton Issa : « La prochaine fois, demande. Je t'aurais donné le mot de passe. »
+Boukary : « Vraiment ? »
+Tonton Issa : « Oui. Mais maintenant, c'est non. »
+
+Morales :
+
+Ce qu'on prend en cachette aux autres peut leur coûter bien plus qu'on ne l'imagine.
+Reconnaître sa faute à temps permet souvent de la réparer.
+Et protège ton cahier des chèvres.
